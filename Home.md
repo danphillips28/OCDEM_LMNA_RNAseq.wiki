@@ -1,2 +1,2 @@
-Welcome to the OCDEM LMNA RNAseq Wiki Page!
+**Welcome to the OCDEM LMNA RNAseq Wiki Page!**
 
