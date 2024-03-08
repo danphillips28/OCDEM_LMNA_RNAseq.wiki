@@ -66,8 +66,20 @@ lcd /data/ocdm-lmnamut-rnasec/ # set where we want the download to land
 get -r 40-929827723/ # recursively download everything inside the 40-929827723/ directory
 ```
 
-So that actually took way longer than expected. But now we (hopefully) have the data. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
+So that actually took way longer than expected. But now we (hopefully) have the data. The data is raw next-generation sequencing (NGS) files (fastq format) and some text information stuff. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
 
 # Checking Data Integrity 
   
-you will land in your new, much bigger house in the big $DATA hall, whereas I will land in mine (we are neighb
+Now I think of it the WonkaVision analogy is really good. Because sometimes what happens during a remote download is that your files are smaller than they should be. That's the first thing you can do. Is to eyeball or otherwise check that the files are the size they were before you downloaded them. But luckily there's a much more rigorous and speedy way to check data integrity programmatically: using md5sum keys. The logic is like this. Every file (imagine a sequencing file of 1 million lines, each with 250 character strings of AGTCs i.e. reads) has a unique fingerprint. Before the download the perfectly legit file will have such a fingerprint. If any change at all has occurred during the download, even a single A changing to a G, or something more drastic like the whole thing becoming corrupted nonsense, this fingerprint will be different. These fingerprints are md5sum scores. You can generate an md5sum score for a file by the following.
+
+```{bash}
+md5sum <yourfile>
+```
+
+This would output a long complex code to the screen. And this is what the sequencing company did before they sent the files, and they sent them along with all these codes. Handily, we can do the same on the other side. And we then check that the codes we get are the same as the ones they provided. If so we are good to go. Here's how you do it. You move into the directory where the text file with all their md5sum keys is stored. You can then check them all at once by running the md5sum checking command;
+
+```{bash}
+md5sum -c lmna_rnaseq.md5sum
+```
+
+This command will go through each one, generate _our _ md5sum, and cross-reference it against their one in the file, and tell us if it's a match or not. Super helpful bit of code. 
