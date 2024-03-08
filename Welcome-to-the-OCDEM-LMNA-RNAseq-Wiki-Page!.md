@@ -66,5 +66,8 @@ lcd /data/ocdm-lmnamut-rnasec/ # set where we want the download to land
 get -r 40-929827723/ # recursively download everything inside the 40-929827723/ directory
 ```
 
+So that actually took way longer than expected. But now we (hopefully) have the data. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
+
+# Checking Data Integrity 
   
 you will land in your new, much bigger house in the big $DATA hall, whereas I will land in mine (we are neighb
