@@ -59,27 +59,28 @@ Here is how I did it. I started an "interactive" job on the HPC. You can think o
 
 ```{bash}
 ssh-keyscan gweusftp.azenta.com >> ~/.ssh/known_hosts # scan for their access key and add it to our known_hosts
+salloc --nodes=4 --ntasks-per-node=16 --mem-per-cpu=16G --time=24:00:00
 srun -p interactive pty /bin/bash # launch an interactive job
 sftp keanu_paphiti_st-hughs_ox@gweusftp.azenta.com # log into the azenta portal with your details
 <enter_your_password>
-lcd /data/ocdm-lmnamut-rnasec/ # set where we want the download to land
+lcd /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis # set where we want the download to land
 get -r 40-929827723/ # recursively download everything inside the 40-929827723/ directory
 ```
 
-So that actually took way longer than expected. But now we (hopefully) have the data. The data is raw next-generation sequencing (NGS) files (fastq format) and some text information stuff. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
+So that actually took way longer than expected. I had to add a whole bunch more computational power to get them (on the second line - more on that later). But now we (hopefully) have the data. The data is raw next-generation sequencing (NGS) files (fastq format) and some text information stuff. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
 
 # Checking Data Integrity 
   
-Now I think of it the WonkaVision analogy is really good. Because sometimes what happens during a remote download is that your files are smaller than they should be. That's the first thing you can do. Is to eyeball or otherwise check that the files are the size they were before you downloaded them. But luckily there's a much more rigorous and speedy way to check data integrity programmatically: using md5sum keys. The logic is like this. Every file (imagine a sequencing file of 1 million lines, each with 250 character strings of AGTCs i.e. reads) has a unique fingerprint. Before the download the perfectly legit file will have such a fingerprint. If any change at all has occurred during the download, even a single A changing to a G, or something more drastic like the whole thing becoming corrupted nonsense, this fingerprint will be different. These fingerprints are md5sum scores. You can generate an md5sum score for a file by the following.
+Now I think of it the WonkaVision analogy is really good. Because sometimes what happens during a remote download is that your files are smaller than they should be. That's the first thing you can do. Is to simply eyeball or otherwise check that the files are the size they were before you downloaded them. But luckily there's a much more rigorous and speedy way to check data integrity programmatically: using md5sum keys. The logic is like this. Every file (imagine a sequencing file of 1 million lines, each with 250 character strings of AGTCs i.e. reads) has a unique fingerprint. Before the download the perfectly legit file(s) will have such a fingerprint. If any change at all has occurred during the download, even a single A changing to a G, or something more drastic like the whole thing becoming corrupted nonsense, this fingerprint will be different. These fingerprints are md5sum scores. You can generate an md5sum score for a file by the following.
 
 ```{bash}
 md5sum <yourfile>
 ```
 
-This would output a long complex code to the screen. And this is what the sequencing company did before they sent the files, and they sent them along with all these codes. Handily, we can do the same on the other side. And we then check that the codes we get are the same as the ones they provided. If so we are good to go. Here's how you do it. You move into the directory where the text file with all their md5sum keys is stored. You can then check them all at once by running the md5sum checking command;
+This would output a long complex code to the screen. And this is what the sequencing company did before they sent the files, and they sent them along with all these codes (although usually they come altogether in a single text file). Handily, we can do the same on our side. And we then check that the codes we get are the same as the ones they provided. If so we are good to go. Here's how you do it. You move into the directory where the text fils with all their md5sum keys are stored. You can then check them all at once by running the md5sum checking command;
 
 ```{bash}
-md5sum -c lmna_rnaseq.md5sum
+md5sum --check *.md5 >> md5sum.checks.txt
 ```
 
-This command will go through each one, generate _our _ md5sum, and cross-reference it against their one in the file, and tell us if it's a match or not. Super helpful bit of code. 
+This is how you interpret this command (left to right). Execute the md5sum command in --check mode on any (*) file ending with ".md5", and iteratively output (>>) the result(s) into a new text file called md5sum.checks.txt (and this file will be saved in '.' - i.e. where you are now). The --check parameter is pretty helpful because it will run our md5sum command on each file, and after doing so check for the existing md5sum for each file (in .) and --check to see if they are the same or not.
