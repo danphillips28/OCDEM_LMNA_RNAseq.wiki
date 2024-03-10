@@ -83,4 +83,19 @@ This would output a long complex code to the screen. And this is what the sequen
 md5sum --check *.md5 >> md5sum.checks.txt
 ```
 
-This is how you interpret this command (left to right). Execute the md5sum command in --check mode on any (*) file ending with ".md5", and iteratively output (>>) the result(s) into a new text file called md5sum.checks.txt (and this file will be saved in '.' - i.e. where you are now). The --check parameter is pretty helpful because it will run our md5sum command on each file, and after doing so check for the existing md5sum for each file (in .) and --check to see if they are the same or not.
+This is how you interpret this command (left to right). Execute the md5sum command in --check mode on any (*) file ending with ".md5", and iteratively output (>>) the result(s) into a new text file called md5sum.checks.txt (and this file will be saved in '.' - i.e. where you are now). The --check parameter is pretty helpful because it will run our md5sum command on each file, and after doing so check for the existing md5sum for each file (in .) and --check to see if they are the same or not. However, before we run this there is one very important lesson to learn. 
+
+### What Did We Get?
+Now that we have confirmed the data got to us safely, let's take a minute to appreciate what we have just gotten from them. We have a directory for our experiment. Inside it is another directory and a single html file. Don't bother looking at the html right now - not that you can on the HCP anyway (you have to transfer html and image files to your PC to look at them). But note it lists all your files and how many reads they each contain and their sequencing barcodes and that's about it. The directory we were just in contains md5sum files we just checked, with each one of course being associated with a sequencing file. For instance; 
+
+```{bash}
+143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz 
+```
+
+You will know what these descriptions relate to more than me (hopefully). But here's some sequencing-related stuff we can tell about each. Each sample comes in a pair, with an R1 and an R2 set of reads (forward and reversed, for paired-end sequencing). They are in fastq format (see below). And they are compressed (in gzip format). This is pretty standard for sequencing data, which can end up taking up a lot of space very quickly, so thankfully most tools are quite happy handling them in their compressed format. If we want to we can decompress one and look at the top few lines by entering
+
+```{bash}
+gunzip 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz 
+head 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq # head shows the top 10 lines of its input file. You can change this number like so, head -n 15 <input>
+```
+
