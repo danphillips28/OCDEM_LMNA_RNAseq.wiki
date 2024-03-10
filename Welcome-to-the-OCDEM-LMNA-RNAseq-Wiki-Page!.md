@@ -138,11 +138,29 @@ Now that we have confirmed the data got to us safely, let's take a minute to app
 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz 
 ```
 
-You will know what these descriptions relate to more than me (hopefully). But here's some sequencing-related stuff we can tell about each. Each sample comes in a pair, with an R1 and an R2 set of reads (forward and reversed, for paired-end sequencing). They are in fastq format (see below). And they are compressed (in gzip format). This is pretty standard for sequencing data, which can end up taking up a lot of space very quickly, so thankfully most tools are quite happy handling them in their compressed format. If we want to we can decompress one and look at the top few lines we can enter
+We might first check how many of these files we have. We can do this as below;
+
+```{bash}
+ls *.fastq.gz | wc -l # left to right reads ls all files ending in fastq.gz, and input that output ("|") into the word count command, counting by line.
+```
+
+We have 288 such sequencing files, meaning 144 sampples. Is this as we expect? You will know what their descriptions relate to more than me (hopefully). But here's some sequencing-related stuff we can tell about each. Each sample comes in a pair, with an R1 and an R2 set of reads (forward and reversed, for paired-end sequencing). They are in fastq format (see below). And they are compressed (in gzip format). This is pretty standard for sequencing data, which can end up taking up a lot of space very quickly, so thankfully most tools are quite happy handling them in their compressed format. If we want to we can decompress one and look at the top few lines we can enter
 
 ```{bash}
 gunzip 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz # unzips the file
 head 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq # head shows the top 10 lines of its input file. You can change this number like so, head -n 15 <input>
 ```
-You will see the standard file format (fastq) for raw NGS data, be it DNA or RNA. 
+You will see the standard file format (fastq) for raw NGS data, be it DNA or RNA. Each read has a four-line format; (1) A header line with information about the read, including the machine and lane information and adapter used. 
+(2) The read itself (CGTA). (3) A plus line, which is largely for historical reasons. (4) A string of signals, one for each base in the read, indicating the quality of base-calling at each base. These are ASCII-encoded (a typical thing for computer nerds, so I'm told). 
+
+```{bash}
+head -n 4 143-BR6-GLUT-WT-DOX-D0_R2_001.fastq
+
+@A01641:290:HKKNTDSX5:1:1101:2103:1000 2:N:0:TTGCCACT+GGGAACTG
+GCAGACCAGCCCTGGCGGGTGTGGCCGTCAGGCTTCCTGGAGCAGGGAGTGGGCTGGAGCTGGGGCTGATCTCAGCCACCCTGTGTGCTTGCAGTTTCATGTCTTCGCTGTTGGTTCGCTGGAAGAAGTTGTCAGCACTTTTGCTCCGTC
++
+FFFFFFFFFFF:FFFFFFF::FFF,F:FF:FFFFFFFFFFFF,:FFFFFFF:FFFFFFFFFF:,FFFFFFFFFFFFFFFF,FFFFFFFFFFFFFF,FFFFF::,FFFFFF:FFFFFFFFFFFF,FF::F,FFF,F:,FFFF:FFF:FFF,
+
+gzip 143-BR6-GLUT-WT-DOX-D0_R2_001.fastq
+```
 
