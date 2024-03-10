@@ -83,19 +83,66 @@ This would output a long complex code to the screen. And this is what the sequen
 md5sum --check *.md5 >> md5sum.checks.txt
 ```
 
-This is how you interpret this command (left to right). Execute the md5sum command in --check mode on any (*) file ending with ".md5", and iteratively output (>>) the result(s) into a new text file called md5sum.checks.txt (and this file will be saved in '.' - i.e. where you are now). The --check parameter is pretty helpful because it will run our md5sum command on each file, and after doing so check for the existing md5sum for each file (in .) and --check to see if they are the same or not. However, before we run this there is one very important lesson to learn. 
+This is how you interpret this command (left to right). Execute the md5sum command in --check mode on any (*) file ending with ".md5", and iteratively output (>>) the result(s) into a new text file called md5sum.checks.txt (and this file will be saved in '.' - i.e. where you are now). The --check parameter is pretty helpful because it will run our md5sum command on each file, and after doing so check for the existing md5sum for each file (in .) and --check to see if they are the same or not. However, before we run this there is one very important lesson to learn: Scripting. The above code could just be run on the command-line, where you are already. However, I tried and it's being slow and even with an interactive job as we seen before it timed out. Therefore, we will make our first script. This is how the majority of our "real" work will be done. Essentially what you do is write a bunch of instructions (like the above md5sum command) in a letter (script) which is then submitted to the real "heavy lifting" parts (nodes) of the supercomputer. You can start writing one of these scripts using the nano command, followed by what you want the script to be called:
+
+```{bash}
+nano checkingmd5sums.sh # the .sh format means shell script, which is essentially just a text file.
+```
+The above will open up an empty text editor where you can write you script. Here is what the top of your script will look like:
+
+```{bash}
+#!/bin/bash    # This tells whoever (namely, the HPC node) in what language your script is written.
+# These #SBATCH lines below specify how you want the script to be executed and some details [ DELETE THIS LINE ]
+#SBATCH --job-name=download        # You can name it.
+#SBATCH --partition=medium         # Which partition it should be run on (short, medium, long, ...)
+#SBATCH --nodes=1                  # How many computer nodes should your code be split across
+#SBATCH --ntasks-per-node=1        # and how many tasks per node.
+#SBATCH --mem-per-cpu=8G           # using how much memory each.
+#SBATCH --mail-type=ALL            # if you want to receive email updates (handy for long jobs)
+#SBATCH --mail-user=<your_address@email.co.uk> # and where they go to. You can delete these lines if not wanted.
+
+# Note that above is the one time I can think of where #'s have are read. You should delete those comments before running.
+md5sum --check *.md5 >> md5sum.checks.txt # Then your code afterwards
+```
+
+It is too much work to describe what all of this means in much detail, as we have a lot to get through. But these are all standard on SLURM HPCs, like ARC. Whilst not all are SLURM, in practice is all much the same thing with slightly different words and formatting. One you've finished writing your script, you can save it by clicking ctrl+o then selecting "yes". You will now have you newly written .sh script in . which you can take a look at using the concatenate command, which unlike head, will print the entire file onto your screen. It's generally a good idea to check your script before submitting it. 
+
+```{bash}
+cat checkingmd5sums.sh
+```
+
+If you're happy there's no mistakes, you can submit a script to ARC using the following command:
+
+```{bash}
+sbatch checkingmd5sums.sh
+```
+
+and can check it's status of your submitted jobs using the command 
+
+```{bash}
+sacct
+```
+
+You will see it be "pending" for a while. This is because you are requesting some resources from ARC, but so too is everybody else on the system. Your job is therefore queued until slurm can conveniently schedule your job. The more resources you request, the longer you will probably be in the queue. You will then see the status of your job change to "running", at which point slurm is executing your code and you will see your workspace start to change, namely the creation of the md5sum.checks.txt file and it being filled up with the checking results. Eventually the job will be "complete", and the job is finished, and you are provided with a sort of receipt from slurm about how it went in the form of a <slurm-jobID>.slurm file. If you ever need to kill at running job, you can do it by entering 
+
+```{bash}
+scancel <jobID> # this ID will be output on the screen after you submit and show up when you sacct. 
+```
+
+You can cat the .slurm file and also the md5sum.checks.txt file to take a look and them and confirm if your data is OK.
 
 ### What Did We Get?
-Now that we have confirmed the data got to us safely, let's take a minute to appreciate what we have just gotten from them. We have a directory for our experiment. Inside it is another directory and a single html file. Don't bother looking at the html right now - not that you can on the HCP anyway (you have to transfer html and image files to your PC to look at them). But note it lists all your files and how many reads they each contain and their sequencing barcodes and that's about it. The directory we were just in contains md5sum files we just checked, with each one of course being associated with a sequencing file. For instance; 
+Now that we have confirmed the data got to us safely, let's take a minute to appreciate what we have just gotten from them. We have a directory for our experiment. Inside it is another directory and a single html file. Don't bother looking at the html right now - not that you can on the HCP anyway (you have to transfer html and image files to your PC to look at them, which is a regular annoyance - more on this later). But know that it lists all your files and how many reads they each contain and their sequencing barcodes and that's about it. The directory we were just in contains the md5sum files we just checked, with each one of course being associated with a sequencing file. For instance; 
 
 ```{bash}
 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz 
 ```
 
-You will know what these descriptions relate to more than me (hopefully). But here's some sequencing-related stuff we can tell about each. Each sample comes in a pair, with an R1 and an R2 set of reads (forward and reversed, for paired-end sequencing). They are in fastq format (see below). And they are compressed (in gzip format). This is pretty standard for sequencing data, which can end up taking up a lot of space very quickly, so thankfully most tools are quite happy handling them in their compressed format. If we want to we can decompress one and look at the top few lines by entering
+You will know what these descriptions relate to more than me (hopefully). But here's some sequencing-related stuff we can tell about each. Each sample comes in a pair, with an R1 and an R2 set of reads (forward and reversed, for paired-end sequencing). They are in fastq format (see below). And they are compressed (in gzip format). This is pretty standard for sequencing data, which can end up taking up a lot of space very quickly, so thankfully most tools are quite happy handling them in their compressed format. If we want to we can decompress one and look at the top few lines we can enter
 
 ```{bash}
-gunzip 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz 
+gunzip 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq.gz # unzips the file
 head 143-BR6-GLUT-WT-DOX-D0_R1_001.fastq # head shows the top 10 lines of its input file. You can change this number like so, head -n 15 <input>
 ```
+You will see the standard file format (fastq) for raw NGS data, be it DNA or RNA. 
 
