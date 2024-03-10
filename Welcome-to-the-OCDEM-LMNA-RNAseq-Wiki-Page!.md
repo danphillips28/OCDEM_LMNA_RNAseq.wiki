@@ -164,3 +164,13 @@ FFFFFFFFFFF:FFFFFFF::FFF,F:FF:FFFFFFFFFFFF,:FFFFFFF:FFFFFFFFFF:,FFFFFFFFFFFFFFFF
 gzip 143-BR6-GLUT-WT-DOX-D0_R2_001.fastq
 ```
 
+# Checking Raw Data Quality
+You will now do the first interesting task and will utilise that fourth quality-score line to check the sequencing quality of your data. You will do this using the packages _FastQC _and _MultiQC_, two widely used bioinformatics packages that can be used on both short and long-read DNA and RNA-sequencing data (perhaps others, too). Because you have a lot of data, we have to learn some new coding stuff, but we will break it down. The logic is like this. First we, one by one, input each of our fastq.gz files into fastqc. This will do a whole bunch of stuff and output data about the quality of reads in that file. Once we have done that on every file, we can compile all the outputs into a single, experiment-wide quality review with multiQC. Because fastQC is such a common utility it has already been installed on the HPC as a module. If it hadn't we would have to install it using conda. We will want the outputs to save in a different directory so we can stay organised, so we will make that directory first. After loading fastQC we can run it on a single file like so;
+
+```{bash}
+mkdir /data/ocdm-lmna-mutrnasec/LMNA_RNAseq_Analysis/quality/raw/ # this is an absolute path and is recognised from where you are, i.e. regardless of what . currently is.
+module load fastqc # loading the package: you can check which packages are available on the HPC using - module avail
+fastqc <input.file.fastq.gz> -o /data/ocdm-lmna-mutrnasec/LMNA_RNAseq_Analysis/quality/raw/
+```
+
+
