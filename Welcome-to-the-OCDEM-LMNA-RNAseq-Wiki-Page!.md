@@ -173,4 +173,23 @@ module load fastqc # loading the package: you can check which packages are avail
 fastqc <input.file.fastq.gz> -o /data/ocdm-lmna-mutrnasec/LMNA_RNAseq_Analysis/quality/raw/
 ```
 
+That would be just fine for one file, but doing that one-by-one for 288 files would be extremely tedious and take ages. So we will write another script to do them all at once. I suggest you write and save all your scripts in /data/ocdm-lmna-mutrnasec/LMNA_RNAseq_Analysis/ with numbered names. E.g. You might call this first script something like 1_rawQualityCheck.sh, which will look like;
 
+```{bash}
+#!/bin/bash
+
+#SBATCH --partition=long
+#SBATCH --nodes=1
+#SBATCH --exclusive
+#SBATCH --array=1-288
+
+module purge
+module load FastQC/0.11.9-Java-11
+
+infile=$(ls /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/40-929827723/00_fastq/*.fastq.gz | head -n ${SLURM_ARRAY_TASK_ID} | tail -n 1)
+outdirectory=/data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quality/raw/
+
+fastqc ${infile} -o ${outdirectory}
+```
+
+Here is how to translate this script line-by-line (after loading fastQC). Create a variable called infile, which will be the result of listing our 288 files ending in .fastq.gz, taking the top SLURMM_ARRAY_TASK_ID (each number between 1-288, because the last SBATCH line) number of rows, and then the last line of that once more (to get down to just one file). Create another variable called outdirectory, which will be a subdirectory called raw in a directory called quality. Then run fastqc on the infile and save the results to the outdirectory. What would _usually _ happen when you submit a script like this (called an array script, due to the way we split up the input list), is to _simultaneously _ take all of the possible infiles (files 1-288) and run fastQC on them, meaning you have a lot of stuff (it's never really _all _of them at once, but bunches of them) happening at once. However, the HPC we are using sees us as second-class citizens because we aren't paying them and so even using this code, it will only run one file after the other. E.g., making it approximately 288 times slower. Moreover, for the same reason, we cannot run jobs longer than 24 hours, which isn't great when we want to run a long job like this... We might therefore have to break this up to get it done. 
