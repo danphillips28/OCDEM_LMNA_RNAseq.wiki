@@ -296,6 +296,7 @@ module purge
 module load Salmon/1.4.0-gompi-2020b
 
 insample=$(ls /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/trimmed_fastq/*.fq.gz | cut -d '_' -f 1 | uniq | head -n ${SLURM_ARRAY_TASK_ID} | tail -n 1)
+sampleID=$(echo ${insample} | cut -d '/' -f 7)
 Read1=$("${insample}_R1_001_val_1.fq.gz"}
 Read2=$("${insample}_R2_001_val_2.fq.gz"}
 
