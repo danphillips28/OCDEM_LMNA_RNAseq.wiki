@@ -247,11 +247,66 @@ R2=$(echo "${sample}_R2_001.fastq.gz")
 trim_galore --cores 4 --phred33 -q 20 --paired --fastqc_args "--outdir ${qualityoutdirectory}" -o $outdirectory ${R1} ${R2}
 ```
 
-Here's how we read this script line-by-line (after the sbatch lines). Remove all currently loaded modules and then load trimGalore! and also fastQC. Make "trimmed_fastq" our outdirectory (you'll have to make this directory beforehand) and quality/trimmed our qualityoutdirectory (again, need to make sure this directory exists first). "Sample" will be the contents of a text file listing all of our samples, select the top n, and then the last 1 of those, where n equals an iteration of every number between 1-44 (due to the #SBATCH --array=1-144 line). What this means is that the script will be run 144 times, each time "sample" being a different one of our sample IDs. We can then "rebuild" our forward and reverse reads by "echoing" whatever "sample" is (i.e. simply prints it to the screen) and adding on the rest of the stuff that usually follows them in the file names. With our script now having a handle on each sample independently, including being able to identify the two files for each, we input those files (R1 and R2) into trim_galore using 4 computing course, specifying the way the quality scores should be interpreted (--phred33), a quality threshold of 20 (below this bases will be trimmed), automatic adapter trimming (default - trimGalore! will detect the adapter sequences used from the first million reads per sample), and also that we want to automatically run fastQC on the output reads afterwards, sending them into the qualityoutdirectory we specific before, and the trimmed reads into outdirectory (inputs files R1 and R2 come last). 
+Here's how we read this script line-by-line (after the sbatch lines). Remove all currently loaded modules and then load trimGalore! and also fastQC. Make "trimmed_fastq" our outdirectory (you'll have to make this directory beforehand) and quality/trimmed our qualityoutdirectory (again, need to make sure this directory exists first). "Sample" will be the contents of a text file listing all of our samples, select the top n, and then the last 1 of those, where n equals an iteration of every number between 1-44 (due to the #SBATCH --array=1-144 line). What this means is that the script will be run 144 times, each time "sample" being a different one of our sample IDs. We can then "rebuild" our forward and reverse reads by "echoing" whatever "sample" is (i.e. simply prints it to the screen) and adding on the rest of the stuff that usually follows them in the file names. With our script now having a handle on each sample independently, including being able to identify the two files for each, we input those files (R1 and R2) into trim_galore using 4 computing course, specifying the way the quality scores should be interpreted (--phred33), a quality threshold of 20 (below this bases will be trimmed), automatic adapter trimming (default - trimGalore! will detect the adapter sequences used from the first million reads per sample), and also that we want to automatically run fastQC on the output reads afterwards, sending them into the qualityoutdirectory we specific before, and the trimmed reads into outdirectory (inputs files R1 and R2 come last). So, this script took ages - 10ish days, but thankfully wasn't killed for some reason... But anyway, it's done. As a challenge, you should now try to run multiQC on the trimmed fastqc reports and see the effect of trimming! 
 
+# 5. Quantification of Transcript Isoform Expression
+So after trimming the reads look good. There actually isn't much extra heterogeneity in read depth per sample which is good. Quality per base has virtually no differences because all the reads were already high quality before trimming. However, in the adapter content section you will see there is now negligible adapter content. There is also no widespread overrepresented sequences (we had a discussion about poly-G sequences, I don't think this is widespread or prolific enough to warrant treating).  Therefore, we have our "clean" reads which we are ready to work with to begin studying the transcriptome. What we want to do is get expression estimates for every isoform in the transcriptome for downstream differential expression analyses. We will use the commonly used tool called salmon. What will be done is essentially to take out reads and see where they best match the reference transcriptome, and quantify how often reads map to different transcript isoforms. 
 
+## Indexing the Transcriptome
+However, the transcriptome is a big place. And to do this quickly (a substantial constraint for us), salmon requires us to "index" the transcriptome so it can be searched through most effectively. So, in the script below, we will download the human GRCh38.p14 (v44) reference transcriptome and genome annotations we will use (from Gencode, https://www.gencodegenes.org/human/release_44.html) and index them using salmon.
 
-First make list of unique sample IDs (removing all the variable gunk like R1/R2, lane, etc). 
-ls *.fq.gz | cut -d '_' -f 1 | uniq > sampleIDs.txt
-also want to make a quantifications directory 
- mkdir /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quantifications
+```{bash}
+#!/bin/bash
+
+#SBATCH --job-name=salmonIndex
+#SBATCH --partition=long
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=12
+#SABTCH --mem-per-cpu=36G
+
+module purge
+module load Salmon/1.4.0-gompi-2020b
+
+cd /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/index/
+
+wget https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_44/gencode.v44.transcripts.fa.gz
+gunzip gencode.v44.transcripts.fa.gz
+wget https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_44/gencode.v44.annotation.gtf.gz
+gunzip gencode.v44.annotation.gtf.gz
+
+salmon index -t gencode.v44.transcripts.fa -i gencode.v44.transcripts.index -k 31 --gencode -p 12
+```
+
+The script can be read as follows (after the SBATCH lines). Load salmon and change into a new directory called "index". Download (wget) the transcripts fasta file (sequences of the transcripts in hg38) and unzip it, and download (wget) the v44 genome annotation and unzip it. Then input the v44 transcript files into salmon index telling it to call out new index directory gencode.v44.transcripts.index, and that the transcripts are in --gencode format and that we want the transcriptome to be indexed using kmers of 31bps and using 12 computing threads. The kmers 31 part refers to the fact that the long transcript sequences are broken up into smaller sequences so that it is computationally simpler to map our reads against them. We are going with 31 because this works best with sequencing reads above 75bp (we don't need to explore this here I've done it for previous experiments). This can often take a while to run, and it is therefore wise to keep these indexes for use in later projects (since they are reusable). However, the v44 came out after my last project and I'm excited to use it, so we are running it here!
+
+## Transcript Isoform Quantification
+now that it has been indexed we are now ready to map our reads against the transcriptome (at isoform resolution). We will use salmon again using the "quant" call. Like trimming, this step requires our forward and reverse strands for each sample to be handled together. The script is below.
+
+```{bash}
+#!/bin/bash
+
+#SBATCH --job-name=lmnaQuant
+#SBATCH --partition=long
+#SBATCH --nodes=4
+#SBATCH --ntasks-per-node=16
+#SABTCH --mem-per-cpu=36G
+#SBATCH --array=1-144
+
+module purge
+module load Salmon/1.4.0-gompi-2020b
+
+insample=$(ls /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/trimmed_fastq/*.fq.gz | cut -d '_' -f 1 | uniq | head -n ${SLURM_ARRAY_TASK_ID} | tail -n 1)
+Read1=$("${insample}_R1_001_val_1.fq.gz"}
+Read2=$("${insample}_R2_001_val_2.fq.gz"}
+
+outbasedirectory=/data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quantifications
+
+salmon quant -l A \
+             -i /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/index/gencode.v44.transcripts.index/ \
+             --seqBias --gcBias --posBias \
+             -1 ${Read1} \
+             -2 ${Read2} \
+             -o ${outbasedirectory}/${insample}/
+```
+
+The trimming script was similarly organised to this one, so I will only describe the call to salmon quant, which will read like this. Run salmon want using automatic (A) detection of library preparation and the index we just made as index, and employ inbuilt correction mechanisms. The inputs will be R1 and R2 we built earlier in the script for a given insample and the outputs will go into a sub-directory with the name of the sample being quantified inside a outbasedirectory called "quantifications" (which should be made beforehand).  
