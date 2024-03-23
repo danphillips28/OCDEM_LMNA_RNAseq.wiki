@@ -211,4 +211,47 @@ multiqc ${datadirectory} -o ${datadirectory}
 Here's how the script can be understood line-by-line. It is written as a bash shell script, and the submitted job will be called lmnaMultiQC and submitted to the medium partition. Remove any currently loaded modules and then load MultiQC. Set quality/raw/ as a variable called datadirectory and fun multiqc on that directory, and send the results to that directory too (then save with ctrl + O and exit with ctrl + X, and submit with sbatch). Nicely, multiQC doesn't take very long. It produces a .html and a zip file. Once your job is finished (can check by typing sacct) you can pull the .html file off the HPC using the double arrow icon on the right-hand-side toolbar and connect to the project directory using ssh. Then, click and select the file and press the download button. This will allow you to send it to somewhere on your PC and then open it by simply clicking. The results will be much the same as the single sample fastQC report, but visualised including all samples simultaneously. There's a few things I noticed from looking at the QC report. (1) There's quite a bit of variability in the number of reads across samples. Whilst this is quite a bit more variability than one usually sees, and should probably been kept in mind and included as a covariate in downstream modelling if possible (i.e. if it's not totally confounded with groups), all samples nonetheless had a good enough depth to produce decent results. I don't want to give a hard-and-fast rule on what is "enough" reads because this ultimately depends on the experiment, it is often said that 10M is an absolute minimum, and that 30M is good. Anything above is pretty happy. However, it always depends. For instance, if you've done an rRNA-depletion protocol then you might want greater depth, because you're expecting to lose a lot of reads across coding sequences. (2) The reads are "good" quality. I've put quotations around "good" because what this really means is that the basecalling (i.e. confidently ascertaining if a nucleotide is a CGTA) is good, not if the reads will be helpful to answering the scientific question per se. These days, reads are always good quality. If they aren't, something quite significant has gone wrong. (3) The GC content distributions looks good for human samples, except for a small proportion of reads that have ~100% GC content. This is pretty interesting and I haven't seen it before. Not sure what to make of it. Something to keep in mind and move forward. (4) There is considerable adapter contamination. I've actually never seen this much before. By 100bp into the read all samples have noteworthy adapter sequence content (5-20% of reads in the library). By 140bp all samples had much too much adapter content (40% of reads per library). There's two main causes for adapter contamination - short insert size (i.e. the RNA molecules sequenced were shorter than the number of sequencing cycles/read length, leading to 3' adapter sequencing) and adapter dimerization (caused by insufficient input material leading adapters to preferentially bind to each other and be sequenced)[for more information see this short discussion: https://www.ecseq.com/support/ngs/trimming-adapter-sequences-is-it-necessary]. Given our adapter contamination comes largely at the end of the reads, the cause is largely short insert size. This might sound catastrophic for the experiment, but there are means to remove adapter sequences from reads. And provided we still have sufficient sequencing depth after their removal, we shouldn't have major problems. However, what I expect is that this will exacerbate the read depth variability already observed, which could itself be limiting downstream. 
 
 # Adapter Trimming and Quality Processing
-We will now to some processing of the data to make it most suitable for downstream statistical modelling. 
+We will now to some processing of the data to make it most suitable for downstream statistical modelling. This largely is doing two things. Removing adapter sequences from reads and also looking for low-quality bases at the 3' of the reads and sequentially removing them until quality bases are reached. There are a number of tools that achieve this same goal, with I think the simplest being trimalore! The script is pretty simple, but has one consideration. This is that our forward and reverse strands need to be trimmed together, and so we cannot simply just input all our files into trimGalore! as we have done for previous tools. To achieve this, it's first simpler to create a list of all of our samples. This can be done as below:
+
+```{bash}
+ls /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/40-929827723/00_fastq/*.fq.gz | cut -d '_' -f 1 | uniq > sample_ids.txt
+```
+
+The above lists all of the raw fastq.gz files (as well as their full path! because we listed the full path to begin with - important!). It then outputs that list (|) into the next function, where we cut each string wherever there is a '_', and keep only the first chunk that's produced. These first chunks (or fields, hence '-f') are actually the sample names, excluding other stuff that changes such as lane, R1 and R2, and whatever else. We then forward this new output (|) into a final function where we remove duplicate entries, so each entry is unique (note our initial list was sorted already - uniq requires the input to be sorted to work properly). We then save (>) the unique list as a file called sample_ids.txt (in .). Now that we have a list of our samples, we can input them to trimGalore! My script for this is shown below: 
+
+```{bash}
+#!/bin/bash
+
+#SBATCH --partition=long
+#SBATCH --nodes=4
+#SBATCH --ntasks=4
+#SBATCH --cpus-per-task=4
+#SABTCH --mem-per-cpu=50G
+#SBATCH --array=1-144
+#SBATCH --job-name=lmnaTrim
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=danphillips28@hotmail.co.uk
+
+module purge
+module load  Trim_Galore/0.6.5-GCCcore-8.3.0-Java-11-Python-3.7.4
+module load  FastQC/0.11.9-Java-11
+
+outdirectory=/data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/40-929827723/trimmed_fastq
+qualityoutdirectory=/data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quality/trimmed/
+
+sample=$(cat /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/40-929827723/sample_ids.txt | head -n ${SLURM_ARRAY_TASK_ID} | tail -n 1 )
+
+R1=$(echo "${sample}_R1_001.fastq.gz")
+R2=$(echo "${sample}_R2_001.fastq.gz")
+
+trim_galore --cores 4 --phred33 -q 20 --paired --fastqc_args "--outdir ${qualityoutdirectory}" -o $outdirectory ${R1} ${R2}
+```
+
+Here's how we read this script line-by-line (after the sbatch lines). Remove all currently loaded modules and then load trimGalore! and also fastQC. Make "trimmed_fastq" our outdirectory (you'll have to make this directory beforehand) and quality/trimmed our qualityoutdirectory (again, need to make sure this directory exists first). "Sample" will be the contents of a text file listing all of our samples, select the top n, and then the last 1 of those, where n equals an iteration of every number between 1-44 (due to the #SBATCH --array=1-144 line). What this means is that the script will be run 144 times, each time "sample" being a different one of our sample IDs. We can then "rebuild" our forward and reverse reads by "echoing" whatever "sample" is (i.e. simply prints it to the screen) and adding on the rest of the stuff that usually follows them in the file names. With our script now having a handle on each sample independently, including being able to identify the two files for each, we input those files (R1 and R2) into trim_galore using 4 computing course, specifying the way the quality scores should be interpreted (--phred33), a quality threshold of 20 (below this bases will be trimmed), automatic adapter trimming (default - trimGalore! will detect the adapter sequences used from the first million reads per sample), and also that we want to automatically run fastQC on the output reads afterwards, sending them into the qualityoutdirectory we specific before, and the trimmed reads into outdirectory (inputs files R1 and R2 come last). 
+
+
+
+First make list of unique sample IDs (removing all the variable gunk like R1/R2, lane, etc). 
+ls *.fq.gz | cut -d '_' -f 1 | uniq > sampleIDs.txt
+also want to make a quantifications directory 
+ mkdir /data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quantifications
