@@ -29,7 +29,7 @@ When analysing RNA-sequencing data, often, but definitely for our purposes, the 
 Before we get started, here's a reminder of how to access one of the Oxford University HPCs, called ARC [Advanced Research Computing]. After installing and running MobaxTerm, you need to type the following into the command line:
 
 ```{bash}
-ssh <username>@login.arc.ox.ac.uk
+ssh <username>@arc-login.arc.ox.ac.uk
 ```
 
 Note that \<this\> is a standard convention in programming, where you are to substitute your own input. You are then required to enter your password. Note, you are now using a UNIX system (Linux operating system), where it is standard that your password does not actually show up as you type it. Go in blind. When you reach the other side, you will be in your "home" directory on the login node. This is a little space just for you in a little village of similar spaces for other users of the HPC. _Emphasis on **small!**_ This location is not appropriate for storing large data and definitely not for carrying out bulky analyses. In fact, not only can you get us (namely Fredrik!) in trouble for doing so, you can actually slow down or even break the HPC for everybody else using it... What you need to do is go to a space specifically designed for such things. Think of it as stepping out of a little cupboard through a similarly small door into a gigantic hall, where you can run around and play (almost) as much as you want. The following command is that door, and the $DATA directory is the gigantic hall. 
