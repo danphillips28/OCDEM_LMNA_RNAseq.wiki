@@ -542,3 +542,128 @@ log2.cpm.filtered.norm <- cpm(myDGEList.filtered.norm, log=TRUE)
 log2.cpm.filtered.norm.df <- as_tibble(log2.cpm.filtered.norm, rownames = "geneID")
 #
 ```
+
+Now we have our expression data in a bunch of different formats. One task for you is to check the impact of filtering on the expression data we have. Namely, how many genes did we have before and after removing those with low expression. Because each row corresponds to a single gene, you can check this by counting the number of rows. You have two options here, one is to do nrow(yourobject), which will output just the number of rows, and another is to do dim(yourobject) which will output the number of rows and then the number of columns. In the next chunk we will explore the expression data itself by looking at its distribution across samples before and after filtering and normalisation and so on. 
+
+```{r}
+# Making Expression Long Format to Plot
+# Raw Data
+log2.cpm.long <-
+tidyr::pivot_longer(log2.cpm.df,  "1-BR1-ABDO-GFP-D0":"144-BR6-GLUT-MUT-DOX-D0", 
+                    values_to = "Expression", names_to = "sample")
+# Filtered Data
+log2.cpm.filtered.long <-
+tidyr::pivot_longer(log2.cpm.filtered.df,  "1-BR1-ABDO-GFP-D0":"144-BR6-GLUT-MUT-DOX-D0", 
+                    values_to = "Expression", names_to = "sample")
+# Raw Data
+log2.cpm.filtered.norm.long <-
+tidyr::pivot_longer(log2.cpm.filtered.norm.df,  "1-BR1-ABDO-GFP-D0":"144-BR6-GLUT-MUT-DOX-D0",
+                    values_to = "Expression", names_to = "sample")
+
+# Raw Data
+Expression_Density <-
+ggplot() +
+  geom_density(data = log2.cpm.long,  aes(x=Expression, colour=sample), size = .3, alpha = .5) +
+   theme(legend.position = "none",
+        legend.key.size = unit(.25, 'cm'), #change legend key size
+        legend.key.height = unit(.25, 'cm'), #change legend key height
+        legend.key.width = unit(.25, 'cm'), #change legend key width
+        legend.title = element_text(size=8), #change legend title font size
+        legend.text = element_text(size=6), #change legend text font size)
+        panel.background = element_rect(fill = "transparent"), # bg of the panel
+        plot.background = element_rect(fill = "transparent", 
+                                   color = NA), # bg of the plot
+        panel.grid.major = element_blank(), # get rid of major grid
+        panel.grid.minor = element_blank(),
+        panel.border = element_rect(colour = "black", fill=NA, size=1),
+        axis.text=element_text(size=8, colour = "black"), 
+        axis.title = element_text(size = 10, colour = "black"), # get rid of minor grid
+        legend.background = element_rect(fill = "transparent", 
+                                     colour = "transparent"), # get rid of legend bg
+        legend.box.background = element_rect(fill = "transparent", 
+                                         colour = "transparent")) +
+       # scale_y_discrete(expand = expansion(add = c(0.1, 1.1))) +
+  labs(x="Expression",
+       y="Density Estimate") 
+
+ggsave(Expression_Density, 
+       filename = "F:/LMNA_RNAseq_KP/results/LMNArnaSeq.Expression_Density.png",  
+       bg = "transparent", 
+       width = 2, 
+       height = 2)
+
+
+# Filtered Data
+Expression_Density.Filtered <-
+ggplot() +
+  geom_density(data = log2.cpm.filtered.long,  aes(x=Expression, colour=sample), size = .3, alpha = .5) +
+   theme(legend.position = "none",
+        legend.key.size = unit(.25, 'cm'), #change legend key size
+        legend.key.height = unit(.25, 'cm'), #change legend key height
+        legend.key.width = unit(.25, 'cm'), #change legend key width
+        legend.title = element_text(size=8), #change legend title font size
+        legend.text = element_text(size=6), #change legend text font size)
+        panel.background = element_rect(fill = "transparent"), # bg of the panel
+        plot.background = element_rect(fill = "transparent", 
+                                   color = NA), # bg of the plot
+        panel.grid.major = element_blank(), # get rid of major grid
+        panel.grid.minor = element_blank(),
+        panel.border = element_rect(colour = "black", fill=NA, size=1),
+        axis.text=element_text(size=8, colour = "black"), 
+        axis.title = element_text(size = 10, colour = "black"), # get rid of minor grid
+        legend.background = element_rect(fill = "transparent", 
+                                     colour = "transparent"), # get rid of legend bg
+        legend.box.background = element_rect(fill = "transparent", 
+                                         colour = "transparent")) +
+       # scale_y_discrete(expand = expansion(add = c(0.1, 1.1))) +
+  labs(x="Expression",
+       y="Density Estimate") 
+
+ggsave(Expression_Density.Filtered, 
+       filename = "F:/LMNA_RNAseq_KP/results/LMNArnaSeq.Expression_Density.Filtered.png",  
+       bg = "transparent", 
+       width = 2, 
+       height = 2)
+
+
+
+# Filtered Normalised Data
+Expression_Density.Filtered.Normalised <-
+ggplot() +
+  geom_density(data = log2.cpm.filtered.norm.long,  aes(x=Expression, colour=sample), size = .3, alpha = .5) +
+   theme(legend.position = "none",
+        legend.key.size = unit(.25, 'cm'), #change legend key size
+        legend.key.height = unit(.25, 'cm'), #change legend key height
+        legend.key.width = unit(.25, 'cm'), #change legend key width
+        legend.title = element_text(size=8), #change legend title font size
+        legend.text = element_text(size=6), #change legend text font size)
+        panel.background = element_rect(fill = "transparent"), # bg of the panel
+        plot.background = element_rect(fill = "transparent", 
+                                   color = NA), # bg of the plot
+        panel.grid.major = element_blank(), # get rid of major grid
+        panel.grid.minor = element_blank(),
+        panel.border = element_rect(colour = "black", fill=NA, size=1),
+        axis.text=element_text(size=8, colour = "black"), 
+        axis.title = element_text(size = 10, colour = "black"), # get rid of minor grid
+        legend.background = element_rect(fill = "transparent", 
+                                     colour = "transparent"), # get rid of legend bg
+        legend.box.background = element_rect(fill = "transparent", 
+                                         colour = "transparent")) +
+       # scale_y_discrete(expand = expansion(add = c(0.1, 1.1))) +
+  labs(x="Expression",
+       y="Density Estimate") 
+
+ggsave(Expression_Density.Filtered.Normalised, 
+       filename = "F:/LMNA_RNAseq_KP/results/BHF.Expression_Density.Filtered.Normalisation.png",  
+       bg = "transparent", 
+       width = 2, 
+       height = 2)
+
+
+
+Combined.Density.Plots <-
+Expression_Density + Expression_Density.Filtered + Expression_Density.Filtered.Normalised
+
+gc() # garbage collection
+
+```
