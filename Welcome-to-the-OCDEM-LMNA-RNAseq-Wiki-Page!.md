@@ -509,3 +509,36 @@ save(Txi_isoform, file = "F:/LMNA_RNAseq_KP/data/Txi_isoform") # Saving Isoform-
 gc() # to do "gargbage" collection and free-up unused memory.
 
 ```
+
+In the next chunk we will take our unprocessed expression data, do some more formatting, and filter and normalise the expression estimates into something more appropriate for statistical modelling. The first step is to turn our expression data into a DGEList object. This is a data format used by the package limma, which will be used to analyse the data. I don't have enough time to explain fully what this is like, but it can be thought of as a little "book" with different pages storing different kinds of information. For example, on one page you will have the expression counts of each gene in each sample. In the next you will have the TPM abundances of each gene in each sample. In the next you might have information about all of those genes, and so on. This "page" format is more properly referred to as a "list" in R, and a DGEList is a special kind of list catered for differential expression analysis. Another data format is a "matrix". This is basically a "spreadsheet" with columns and rows, but only numbers can be the values (row and column names go on the "outside" of the matrix). This is compared to a dataframe (or "tibble"), which also has rows and columns, but now values can be anything. E.g. numbers, letters, or whatever. Keeping track of what "class" your objects are is really important and is usually one of the main reasons for running into problems. You can check the class of a given object using class(yourobject). Basically what happens in this chunk is we use the raw counts to calculate counts per million reads (CPM: which scales the counts for library depth) and log2CPM (which follows a negative binomial mean-variance distribution, where, broadly speaking, lowly expression genes have high variability and highly expressed genes have lower variability). We also filter lowly expressed genes using the filterByExpr function from the edgeR package, which considers our experimental design and calculates a reasonable cut-off based on how many samples we have and which ones we are interesting in comparing. Then we pull out the CPM and log2CPM from these filtered counts. And finally we do between-sample normalisation using the trimmed means of M values (TMM) method implemented in the edgeR package. For more information about expression data formats and normalisation methods see here: https://www.reneshbedre.com/blog/expression_units.html].
+
+```{r}
+# Pull Out Raw Counts and use them to create a DGEList object, Annotating genes
+# with their respective information in the gencode annotation file we made (but 
+# making sure they are in the same order)
+myDGEList <- DGEList(Txi_gene$counts,
+                     genes = gencode.v44.Tx2Sybmols[rownames(Txi_gene$abundance),]) # annotation geneIDs by their order in counts
+colnames(myDGEList) <- sampleLabels # Column labels will be the sampleLabels we extracted earlier.
+
+# Pull Out Raw log2CPM Expression and Annotate
+log2.cpm <- cpm(myDGEList, log=TRUE) # Saving as a matrix
+log2.cpm.df <- as_tibble(log2.cpm, rownames = "geneID") # And turning into a dataframe 
+
+# Pull out Raw CPM Expression and Annotate
+cpm <- cpm(myDGEList)
+
+# Filtering by Expression Levels Across Depots
+filterbyexpr.keepers <- filterByExpr(myDGEList, group = targets$Depot)
+myDGEList.filtered <- myDGEList[filterbyexpr.keepers,] 
+
+# Extracting log2CPM Counts from Filtered Genes
+log2.cpm.filtered <- cpm(myDGEList.filtered, log=TRUE)
+log2.cpm.filtered.df <- as_tibble(log2.cpm.filtered, rownames = "geneID")
+
+# Normalising the Raw Counts from Filtered Genes using TMM method
+myDGEList.filtered.norm <- calcNormFactors(myDGEList.filtered, method = "TMM")
+# Pulling Out Normalised log2CPM from Filtered Genes and Annotating
+log2.cpm.filtered.norm <- cpm(myDGEList.filtered.norm, log=TRUE)
+log2.cpm.filtered.norm.df <- as_tibble(log2.cpm.filtered.norm, rownames = "geneID")
+#
+```
