@@ -334,10 +334,12 @@ This is what I tend to do when starting a new analysis in RStudio. Firstly I cre
 
 However, you don't use the #s at the start of the lines. I have to add them because this Wiki actually uses markdown to format it's output html - what you are reading now. Underneath the page you are reading now are bits of text with code as you see above inside those triple back tick "chunks". By simply changing to code inside those little (or large, it's up to your how much code goes inside each), you get a bunch of extra functionality. Firstly, your code and it's output (like the page you are currently reading), can be saved as a scroll-able html page (or pdf, or something else, you can choose). These are super handy because they can be made to be interactive so you can send to collaborators for them to explore the data easily. It's also good because you can write about what you are doing and why at each step, and then see all the code you have used to do it. It is perfect for documenting your analysis and making it reproducible. Maybe of interest to you is to know that there are extensive options for formatting rmarkdown outputs, in terms of aesthetics and typesetting. Indeed, you can (if you wished) spend time to make your markdown very pretty and formal-looking. With some extensions it is even possible to write whole scientific papers and books using rmarkdown that look amazing! and offer really cool functionalities. With all that said, you can now open up a new script or rmarkdown file, name it what you want and save it inside your folder containing the quant files. The reason it goes inside is because in your code you will reach into the quant files, and by default RStudio will look for them in the same directory where the script itself is saved (unless specified otherwise). For more information about writing a new rmarkdown file see this link (https://rmarkdown.rstudio.com/articles_intro.html). 
 
-In the first chunk we will do a setup chunk for markdown.
+In the first chunk we will do a setup chunk for markdown. This states the parameters for "knitr", the package which rmarkdown uses to "knit" and format all the code together into a single output at the end:
 
 ```{r}
-markdown code
+# ```{r setup, include=FALSE}
+# knitr::opts_chunk$set(echo=TRUE, warning=FALSE, message=FALSE)
+# ```
 ```
 
 In the second chunk we will load some libraries. What this is doing is loading a bunch of stuff other people have made to do cool stuff. It's a bit like loading your toolbox with tools you plan to use on your project. One of the main reasons for R and RStudio's popularity is that it is fully open-source and community-based. What this means is that anybody can create new features, such as functions to make common tasks more simple or cool plots, and make them available to anybody who wants them in the form of packages/libraries. You install these packages using code like this;
@@ -346,26 +348,27 @@ In the second chunk we will load some libraries. What this is doing is loading a
 install.packages("ggplot2")
 ```
 
-Running this code will install a named package, in this case ggplot2, which is the most common package for plotting in RStudio. You'll start with basically no packages, so before starting to analyse your data you will have to install a bunch. You want to end up with the following list of packages and to load them as below.
+Running this code will install a named package, in this case ggplot2, which is the most common package for plotting in RStudio. You'll start with basically no packages, so before starting to analyse your data you will have to install a bunch. You want to end up with the following list of packages and to load them as below. We also create a custom "not in" function at the bottom of this chunk. More on this later on. 
 
 ```{r}
-library(one)
-library(two)
-library(three)
-library(four)
-library(five)
-library(six)
-library(seven)
-library(eight)
-library(nine)
-library(ten)
-library(elevent)
-library(twelve)
-library(thirteen)
-library(fourteen)
-library(fifteen)
-library(sixteen)
-library(seventeen)
+library(rmarkdown)
+library(tinytex)
+library(knitr)
+library(tidyverse) 
+library(tximport)
+library(edgeR)
+library(Glimma)
+library(matrixStats)
+library(cowplot)
+library(data.table)
+library(patchwork)
+library(dplyr)
+library(readr)
+library(plyr)
+library(plyranges)
+library(readxl)
+
+`%ni%` <- negate(`%in%`) # Creating the "not in" function
 ```
 
 Often there will be an error saying something about the package not existing when you try to install. This is because RStudio need to be told exactly where to find the data from which to build the package, which can be stored in special repositories. I generally recommend googling "install R <nameofpackage>" for each one and copying and pasting (and then running) code like below for each one.
@@ -377,5 +380,132 @@ if (!require("BiocManager", quietly = TRUE))
 BiocManager::install("limma")
 ```
 
-This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning. Assuming you have installed all the packages we can move on. 
+This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning. Assuming you have installed all the packages we can move on. We will start by loading in the data describing the samples and do some formatting. One key point here is the use of the $ symbol, which in R is one way to specify a column. For instance, below we load in the sample sheet and call it "targets". Then below that we start tweaking the "names" column in "targets", which would be targets$names. This is the simplest way to handle columns. Another way which is sometimes necessary is like this: targets[, "names"]. Here, targets is the object. We then use square brackets to essentially describe the coordinates within targets we want to subset, in the format [row number or name, column number or name]. When left blank, as in targets[, "names"], R will do no subsetting on rows and will return results for all rows, but only for the "names" column.
 
+```{r}
+# Import Metadata file with information about the cohort
+targets <- read_xlsx("F:/LMNA_RNAseq_KP/data/lmna_targets.xlsx") # read in your study design
+
+# Make a new column called group with values about the different conditions
+# First we take the name column and replace the first "-" and anything before it with nothing "". 
+# This removes the sample number.
+targets <-
+targets %>% mutate(group = sub(".*?-", "", targets$name)) 
+# We then take that new column, and do the same again. This removes the biological replicate number.
+targets <-
+targets %>% mutate(group = sub(".*?-", "", targets$group))
+# Then we take that same column again and replace hyphens with understores (they cause less problems)
+targets <-
+targets %>% mutate(group = gsub("-", "_", targets$group))
+
+# Pull out and save sample Names in Same Order to Use Later
+sampleLabels <- targets$name
+
+# Adding Column Stating Depot of Each Sample
+# Using mutate again, but this time based on some conditions. Reads as follow:
+# For each row, if the value in the "name" column partially matches "ABDO", then Depot is ABDO,
+# If the value in the "name" column partially matches "GLUT", then the value in Depot is GLUT,
+# else it's "None". The same logic is repeated to annotate Day, cell line, and DOX or not DOX.
+targets <-
+targets %>% mutate(Depot = ifelse(name %like% "ABDO", "ABDO",
+                           ifelse(name %like% "GLUT", "GLUT",
+                                  "None")))
+# Adding Day Column
+targets <-
+targets %>% mutate(Day = ifelse(name %like% "D0", "D0",
+                           ifelse(name %like% "D7", "D7",
+                           ifelse(name %like% "D14", "D14",
+                                  "None"))))
+# Adding Line Column
+targets <-
+targets %>% mutate(Line = ifelse(name %like% "WT", "WT",
+                           ifelse(name %like% "GFP", "GFP",
+                           ifelse(name %like% "MUT", "MUT",
+                                  "None"))))
+
+# Adding DOX Column
+targets <-
+targets %>% mutate(DOX = ifelse(name %like% "DOX", "DOX",
+                                  ""))
+
+# Retrospectively, we know Day and Depot explain most of the expression variability,
+# So I have come back here to add a DepotDay columm, where the values are simply the 
+# value in the Depot column pasted onto the value in the Day column, separated by _
+# Adding Depot:Day Column for Colouring in MDS
+targets$DepotDay <- paste(targets$Depot, targets$Day, sep = "_")
+
+
+# We had some sample swaps. Here we unswap them. 
+# Switching some sample swaps
+targets$Depot[targets$name=="26-BR1-ABDO-WT-D14"] <- "GLUT"
+targets$Depot[targets$name=="32-BR1-GLUT-WT-D14"] <- "ABDO"
+#
+targets$Depot[targets$name=="25-BR1-ABDO-GFP-D14"] <- "GLUT"
+targets$Depot[targets$name=="31-BR1-GLUT-GFP-D14"] <- "ABDO"
+#
+targets$Depot[targets$name=="17-BR1-ABDO-WT-DOX-D7"] <- "GLUT"
+targets$Depot[targets$name=="23-BR1-GLUT-WT-DOX-D7"] <- "ABDO"
+#
+targets$Depot[targets$name=="1-BR1-ABDO-GFP-D0"] <- "GLUT"
+targets$Depot[targets$name=="7-BR1-GLUT-GFP-D0"] <- "ABDO"
+#
+targets$Depot[targets$name=="2-BR1-ABDO-WT-D0"] <- "GLUT"
+targets$Depot[targets$name=="8-BR1-GLUT-WT-D0"] <- "ABDO"
+#
+targets$Depot[targets$name=="18-BR1-ABDO-MUT-DOX-D7"] <- "GLUT"
+targets$Depot[targets$name=="24-BR1-GLUT-MUT-DOX-D7"] <- "ABDO"
+
+# Finally, we create a new condition column, with all of these annotations pasted together.
+targets <- 
+  targets %>% mutate(condition = paste(Depot, Line, DOX, Day, sep = "_"))
+
+```
+
+In the next chunk, we will load in some reference transcriptome materials. One more bit of R code you will need to know is %>% which means to take the output of the code before this symbol, and make it the input for the code after this symbol. It is the special "pipe" function and means you can do lots of different stuff with a single input all on a single line of code, and is the equivalent of "|" written in bash. We will first load in the isoform-to-gene mapping reference, which I made on the HPC, and then reduce this to a gene ID-to-gene symbol mapping. Then we will add a column into our sample sheet saying where all of our expression files are located on the computer. Then we give these paths to a tool called TXimport, which will go and find them, pull them into R whilst doing some formatting and scaling, to give us the gene expression of all of our samples in a single (in the format of both raw counts and scaled transcript per million reads [TPM]). We then repeat this but generating expression data at transcript isoform resolution.
+
+```{r}
+# Import GENCODE Gene Annotation File (hg38, p13) 
+gencode.v44.Tx2Gene <-
+read.csv(file = "F:/LMNA_RNAseq_KP/data/gencode.v44.Tx2Gene.csv")
+
+# The above file lists all the transcript isoforms annotated in the human transcriptome,
+# followed by the gene is belongs to, and finally the name of that gene. We now want to 
+# condense this into a gene-level annotation. We do this by removing the isoform column,
+# and then collapsing duplicated rows.
+gencode.v44.Tx2Sybmols <-
+  gencode.v44.Tx2Gene[, c("gene_id","gene_symbol")] %>% unique()
+
+# We will then add names to the rows, corresponding to the gene ID column (for downstream handling)
+rownames(gencode.v44.Tx2Sybmols) <- gencode.v44.Tx2Sybmols$gene_id 
+
+# Next we want to load in our expression data. Each sample is associated with a separate file. 
+# We want to load all of them in to a single object, and do some formatting and normalisation too.
+# This requires creating a column of paths to the respective Salmon Quant Files.
+# The files in the salmon quant folder are the same as those in the "name" column in targets, so by 
+# sticking the file path onto the front of the name column provides a true file path for each quant.sf.
+targets$quant <- 
+  paste0("F:/LMNA_RNAseq_KP/data/LMNAquantifications/data/ocdm-lmnamut-rnasec/LMNA_RNAseq_Analysis/quantifications/", targets$name)
+
+# Finishing the path by adding the name of the file in each folder (quant.sf) and formatting as a path.
+path <- file.path(targets$quant, "quant.sf") # Saving the paths for each file as an object.
+
+# To import the expression data we use a tool called TXimport and provide our paths
+Txi_gene <- tximport(path, # Paths to our files
+                     type = "salmon", # Tells TXimport expression was estimates with Salmon
+                     tx2gene = gencode.v44.Tx2Gene, # This is our transcript-gene mapping file
+                     txOut = FALSE, # Do we want expression to be output at isoform resolution?
+                     countsFromAbundance = "lengthScaledTPM", # Any Scaling When Creating TPM?
+                     ignoreTxVersion = FALSE) # Whether to ignore the version of each isoform annotation.
+save(Txi_gene, file = "F:/LMNA_RNAseq_KP/data/Txi_gene") # Saving the Gene-level raw expression data.
+
+# Import and Process Raw Counts with TxImport at the Isoform Level
+Txi_isoform <- tximport(path, 
+                     type = "salmon", 
+                     tx2gene = gencode.v44.Tx2Gene, 
+                     txOut = TRUE, 
+                     countsFromAbundance = "lengthScaledTPM",
+                     ignoreTxVersion = FALSE)
+save(Txi_isoform, file = "F:/LMNA_RNAseq_KP/data/Txi_isoform") # Saving Isoform-level raw expression data.
+gc() # to do "gargbage" collection and free-up unused memory.
+
+```
