@@ -443,28 +443,28 @@ targets %>% mutate(DOX = ifelse(name %like% "DOX", "DOX",
 # value in the Depot column pasted onto the value in the Day column, separated by _
 # Adding Depot:Day Column for Colouring in MDS
 targets$DepotDay <- paste(targets$Depot, targets$Day, sep = "_")
-
-
 # We had some sample swaps. Here we unswap them. 
-# Switching some sample swaps
-targets$Depot[targets$name=="26-BR1-ABDO-WT-D14"] <- "GLUT"
-targets$Depot[targets$name=="32-BR1-GLUT-WT-D14"] <- "ABDO"
-#
-targets$Depot[targets$name=="25-BR1-ABDO-GFP-D14"] <- "GLUT"
-targets$Depot[targets$name=="31-BR1-GLUT-GFP-D14"] <- "ABDO"
-#
-targets$Depot[targets$name=="17-BR1-ABDO-WT-DOX-D7"] <- "GLUT"
-targets$Depot[targets$name=="23-BR1-GLUT-WT-DOX-D7"] <- "ABDO"
-#
-targets$Depot[targets$name=="1-BR1-ABDO-GFP-D0"] <- "GLUT"
-targets$Depot[targets$name=="7-BR1-GLUT-GFP-D0"] <- "ABDO"
-#
-targets$Depot[targets$name=="2-BR1-ABDO-WT-D0"] <- "GLUT"
-targets$Depot[targets$name=="8-BR1-GLUT-WT-D0"] <- "ABDO"
-#
-targets$Depot[targets$name=="18-BR1-ABDO-MUT-DOX-D7"] <- "GLUT"
-targets$Depot[targets$name=="24-BR1-GLUT-MUT-DOX-D7"] <- "ABDO"
-
+# I created a new file in excel with the names of to swap and what to swap them to.
+targets_nameSwaps <- read_xlsx("F:/LMNA_RNAseq_KP/data/lmna_reswitching.xlsx") # read in your study design
+# These names for some reason started with X, so we have to remove the Xs to make them match the other file.
+targets_nameSwaps$OriginalNames <- gsub("^X","", targets_nameSwaps$OriginalNames) # ^ means "starting with"
+targets_nameSwaps$OriginalNames <- gsub("\\.","-", targets_nameSwaps$OriginalNames) # \\ needs to go before symbols to stop them reacting with functions
+targets_nameSwaps$NewNames <- gsub("^X","", targets_nameSwaps$NewNames)
+targets_nameSwaps$NewNames <- gsub("\\.","-", targets_nameSwaps$NewNames)
+# Remake targets by merging targets with the file of samples to be swapped, based on
+# the names in the original file and the "OriginalNames" in the new file. 
+targets <- 
+  merge(targets,
+        targets_nameSwaps,
+        by.x = "name",
+        by.y = "OriginalNames", 
+        all = TRUE)
+# Now we have the original file with a new column added for some of the samples stating the new name.
+# They don't all have these new names (thankfully!) most of them are empty. So, we can complete the 
+# swap by, if the sample has a new name to be swapped keep it there, if it doesn't add the original name.
+targets <- 
+  targets %>% mutate(name = ifelse(is.na(NewNames) == TRUE, name, NewNames))
+                                                                        
 # Finally, we create a new condition column, with all of these annotations pasted together.
 targets <- 
   targets %>% mutate(condition = paste(Depot, Line, DOX, Day, sep = "_"))
