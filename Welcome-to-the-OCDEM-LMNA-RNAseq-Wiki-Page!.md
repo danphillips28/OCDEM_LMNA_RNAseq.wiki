@@ -7,20 +7,19 @@ them to help users resolve issues. The Wiki pages can act as detailed documentat
 When analysing RNA-sequencing data, often, but definitely for our purposes, the process can be split into two phases, each (usually) in different "places" and with various sub-steps.
 
 ## Processing of _Heavy_ Sequencing Data Using High Performance Computing (HPC) Nodes (i.e. "Supercomputer")
-0. Downloading the Data
-1. Checking Data Integrity 
-2. Checking Raw Data Quality
-3. Adapter Trimming and Quality Processing
-4. Checking Trimmed Data Quality
-5. Quantification of Transcript Isoform Expression
+A. Downloading the Data
+B. Checking Data Integrity 
+C. Checking Raw Data Quality
+D. Adapter Trimming and Quality Processing
+E. Checking Trimmed Data Quality
+F. Quantification of Transcript Isoform Expression
 
 ## Statistical Analysis of _Light_ Expression Data to Answer Specific Biological Questions (e.g. in RStudio)
-1. Importing Expression Data
-2. Data Wrangling
-3. Normalisation
-4. Analysis of Variance
-5. Statistical Modelling
-6. Exploration of Results
+1. Importing Expression and Data Wrangling
+2. Normalisation
+3. Analysis of Variance
+4. Statistical Modelling
+5. Exploration of Results
 
 
 ***
@@ -46,7 +45,7 @@ cd /data/ocdm-lmnamut-rnasec/
 
 If you look what's in here (with ls), you'll see there's three directories. ocdm0351 is a space just for me. You will have your own "private" space. And LMNA_RNAseq_Analysis is a space I've made for us both. The reason is so that if I need to I can get involved in what you're doing, e.g. if you have issues. I made this directory myself. You can make directories using the mkdir ("make directory") command. One more thing to note about this before we get going. Now you're a programmer, _no more spaces_. Spaces in directory names and files names will cause you a huge headache. A common practice is to use underscores instead, or full-stops, or hyphens. It depends a little on the context. Underscores or just spaceless words are safest. If you change into the LMNA_RNAseq_Analysis directory you can start analysing your data. 
 
-# 0. Downloading the Data
+# A. Downloading the Data
 OK I lied. You're not working quite yet. For this step you can just read what I did, which is download the data. So usually this is pretty simple. You could do the following bit of code:
 
 ```{bash}
@@ -69,7 +68,7 @@ get -r 40-929827723/ # recursively download everything inside the 40-929827723/ 
 
 So that actually took way longer than expected. I had to add a whole bunch more computational power to get them (on the second line - more on that later). But now we (hopefully) have the data. The data is raw next-generation sequencing (NGS) files (fastq format) and some text information stuff. But is it damaged? Transferring data often comes with unexpected consequences (like that scene in Willy Wonka where Mike Teevee demands Wonka use WonkaVision to teleport him into the TV but he ends up really small). So now comes your first and very important task. 
 
-# 1. Checking Data Integrity 
+# B. Checking Data Integrity 
   
 Now I think of it the WonkaVision analogy is really good. Because sometimes what happens during a remote download is that your files are smaller than they should be. That's the first thing you can do. Is to simply eyeball or otherwise check that the files are the size they were before you downloaded them. But luckily there's a much more rigorous and speedy way to check data integrity programmatically: using md5sum keys. The logic is like this. Every file (imagine a sequencing file of 1 million lines, each with 250 character strings of AGTCs i.e. reads) has a unique fingerprint. Before the download the perfectly legit file(s) will have such a fingerprint. If any change at all has occurred during the download, even a single A changing to a G, or something more drastic like the whole thing becoming corrupted nonsense, this fingerprint will be different. These fingerprints are md5sum scores. You can generate an md5sum score for a file by the following.
 
@@ -164,7 +163,7 @@ FFFFFFFFFFF:FFFFFFF::FFF,F:FF:FFFFFFFFFFFF,:FFFFFFF:FFFFFFFFFF:,FFFFFFFFFFFFFFFF
 gzip 143-BR6-GLUT-WT-DOX-D0_R2_001.fastq
 ```
 
-# 2. Checking Raw Data Quality
+# C. Checking Raw Data Quality
 You will now do the first interesting task and utilise that fourth quality-score line to check the sequencing quality of your data. You will do this using the packages _FastQC _and _MultiQC_, two widely used bioinformatics packages that can be used on both short and long-read DNA and RNA-sequencing data (perhaps others, too). Because you have a lot of data, we have to learn some new coding stuff, but we will break it down. The logic is like this. First we, one by one, input each of our fastq.gz files into fastqc. This will do a whole bunch of stuff and output data about the quality of reads in that fastq file. Once we have done that on every file, we can compile all the outputs into a single, experiment-wide quality review with multiQC. Because fastQC is such a common utility it has already been installed on the HPC as a module. If it hadn't we would have to install it using conda. We will want the outputs to save in a different directory so we can stay organised, so we will make that directory first. After loading fastQC we can run it on a single file like so;
 
 ```{bash}
@@ -210,7 +209,7 @@ multiqc ${datadirectory} -o ${datadirectory}
 
 Here's how the script can be understood line-by-line. It is written as a bash shell script, and the submitted job will be called lmnaMultiQC and submitted to the medium partition. Remove any currently loaded modules and then load MultiQC. Set quality/raw/ as a variable called datadirectory and run multiqc on that directory, and send the results to that directory too (then save with ctrl + O and exit with ctrl + X, and submit with sbatch). Nicely, multiQC doesn't take very long. It produces a .html and a zip file. Once your job is finished (can check by typing sacct) you can pull the .html file off the HPC using the double arrow icon on the right-hand-side toolbar and connect to the project directory using ssh. Then, click and select the file and press the download button. This will allow you to send it to somewhere on your PC and then open it by simply clicking. The results will be much the same as the single sample fastQC report, but visualised including all samples simultaneously. There's a few things I noticed from looking at the QC report. (1) There's quite a bit of variability in the number of reads across samples. Whilst this is quite a bit more variability than one usually sees, and should probably be kept in mind and included as a covariate in downstream modelling if possible (i.e. if it's not totally confounded with groups), all samples nonetheless had a good enough depth to produce decent results. I don't want to give a hard-and-fast rule on what is "enough" reads because this ultimately depends on the experiment, but it is often said that 10M is an absolute minimum, and that 30M is good. Anything above is pretty happy. However, it always depends. For instance, if you've done an rRNA-depletion protocol then you might want greater depth, because you're expecting to lose a lot of reads across coding sequences. (2) The reads are "good" quality. I've put quotations around "good" because what this really means is that the basecalling (i.e. confidently ascertaining if a nucleotide is a CGTA) is good, not if the reads will be helpful to answering the scientific question per se. These days, reads are always good quality. If they aren't, something quite significant has gone wrong. (3) The GC content distributions looks good for human samples, except for a small proportion of reads that have ~100% GC content. This is pretty interesting and I haven't seen it before. Not sure what to make of it. Something to keep in mind and move forward. (4) There is considerable adopter contamination. I've actually never seen this much before. By 100bp into the read all samples have noteworthy adapter sequence content (5-20% of reads in the library). By 140bp all samples had much too much adapter content (40% of reads per library). There's two main causes for adapter contamination - short insert size (i.e. the RNA molecules sequenced were shorter than the number of sequencing cycles/read length, leading to 3' adapter sequencing) and adapter dimerization (caused by insufficient input material leading adapters to preferentially bind to each other and be sequenced)[for more information see this short discussion: https://www.ecseq.com/support/ngs/trimming-adapter-sequences-is-it-necessary]. Given our adapter contamination comes largely at the end of the reads, the cause is largely short insert size. This might sound catastrophic for the experiment, but there are means to remove adapter sequences from reads. And provided we still have sufficient sequencing depth after their removal, we shouldn't have major problems. However, what I expect is that this will exacerbate the read depth variability already observed, which could itself be limiting downstream. 
 
-# 3. Adapter Trimming and Quality Processing
+# D. Adapter Trimming and Quality Processing
 We will now do some processing of the data to make it most suitable for downstream statistical modelling. This is done largely by doing two things. Removing adapter sequences from reads and also looking for low-quality bases at the 3' of the reads and sequentially removing them until quality bases are reached. There are a number of tools that achieve this same goal, with the simplest probably being trimalore! The script is pretty simple, but has one consideration. This is that our forward and reverse strands need to be trimmed together, and so we cannot simply just input all our files into trimGalore! as we have done for previous scripts. To achieve this, it's first simpler to create a list of all of our samples. This can be done as below:
 
 ```{bash}
@@ -249,10 +248,10 @@ trim_galore --cores 4 --phred33 -q 20 --paired --fastqc_args "--outdir ${quality
 
 Here's how we read this script line-by-line (after the sbatch lines). Remove all currently loaded modules and then load trimGalore! and also fastQC. Make "trimmed_fastq" our outdirectory (you'll have to make this directory beforehand) and quality/trimmed our qualityoutdirectory (again, need to make sure this directory exists first). "Sample" will be the contents of a text file listing all of our samples, selecting the top n, and then the last 1 of those, where n equals an iteration of every number between 1-44 (due to the #SBATCH --array=1-144 line). What this means is that the script will be run 144 times, each time "sample" being a different one of our sample IDs. We can then "rebuild" our forward and reverse reads by "echoing" whatever "sample" is (i.e. simply prints it to the screen) and adding on the rest of the stuff that usually follows them in the file names. With our script now having a handle on each sample independently, including being able to identify the two files for each, we input those files (R1 and R2) into trim_galore using 4 computing cores, specifying the way the quality scores should be interpreted (--phred33), a quality threshold of (Phred) 20 (below this bases will be trimmed), automatic adapter trimming (default - trimGalore! will detect the adapter sequences used from the first million reads per sample), and also that we want to automatically run fastQC on the output reads afterwards, sending them into the qualityoutdirectory we specified before, and the trimmed reads into outdirectory (inputs files R1 and R2 come last). So, this script took ages - 10ish days, but thankfully wasn't killed for some reason... But anyway, it's done. 
 
-# 4. Quality-Checking of Processed Data 
+# E. Checking Trimmed Data Quality 
 As a challenge, you should now try to run multiQC on the trimmed fastqc reports and see the effect of trimming! 
 
-# 5. Quantification of Transcript Isoform Expression
+# F. Quantification of Transcript Isoform Expression
 So after trimming the reads look good. There actually isn't much extra heterogeneity in read depth per sample which is good. Quality per base has virtually no differences because all the reads were already high quality before trimming. However, in the adapter content section you will see there is now negligible adapter content. There is also no widespread overrepresented sequences (we had a discussion about poly-G sequences, I don't think this is widespread or prolific enough to warrant treating).  Therefore, we have our "clean" reads which we are ready to work with to begin studying the transcriptome. What we want to do is get expression estimates for every isoform in the transcriptome for downstream differential expression analyses. We will use the commonly used tool called salmon. What will be done is essentially to take our reads and see where they best match the reference transcriptome, and quantify how often reads map to different transcript isoforms. Each time a read maps to a given isoform is one "count" (i.e. tally) for that isoform. This simple logic is the starting point for RNA-Seq analysis. 
 
 ## Indexing the Transcriptome
@@ -283,7 +282,7 @@ salmon index -t gencode.v44.transcripts.fa -i gencode.v44.transcripts.index -k 3
 The script can be read as follows (after the SBATCH lines). Load salmon and change into a new directory called "index". Download (wget) the transcripts fasta file (sequences of the transcripts in hg38) and unzip it, and download (wget) the v44 genome annotation and unzip it. Then input the v44 transcript files into salmon index telling it to call out new index directory gencode.v44.transcripts.index, and that the transcripts are in --gencode format and that we want the transcriptome to be indexed using kmers of 31bps and using 12 computing threads. The kmers 31 part refers to the fact that the long transcript sequences are broken up into smaller sequences so that it is computationally simpler to map our reads against them. We are going with 31 because this works best with sequencing reads above 75bp (we don't need to explore this here I've done it for previous experiments). This can often take a while to run, and it is therefore wise to keep these indexes for use in later projects (since they are reusable). However, the v44 came out after my last project and I'm excited to use it, so we are running it here!
 
 ## Transcript Isoform Quantification
-Nnow that it has been indexed we are now ready to map our reads against the transcriptome (at isoform resolution). We will use salmon again this time using the "quant" call. Like trimming, this step requires our forward and reverse strands for each sample to be handled together. The script is below.
+Now that it has been indexed we are now ready to map our reads against the transcriptome (at isoform resolution). We will use salmon again this time using the "quant" call. Like trimming, this step requires our forward and reverse strands for each sample to be handled together. The script is below.
 
 ```{bash}
 #!/bin/bash
@@ -380,7 +379,10 @@ if (!require("BiocManager", quietly = TRUE))
 BiocManager::install("limma")
 ```
 
-This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning. Assuming you have installed all the packages we can move on. We will start by loading in the data describing the samples and do some formatting. One key point here is the use of the $ symbol, which in R is one way to specify a column. For instance, below we load in the sample sheet and call it "targets". Then below that we start tweaking the "names" column in "targets", which would be targets$names. This is the simplest way to handle columns. Another way which is sometimes necessary is like this: targets[, "names"]. Here, targets is the object. We then use square brackets to essentially describe the coordinates within targets we want to subset, in the format [row number or name, column number or name]. When left blank, as in targets[, "names"], R will do no subsetting on rows and will return results for all rows, but only for the "names" column.
+This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning.
+
+# 1. Importing Expression Data
+Assuming you have installed all the packages we can move on. We will start by loading in the data describing the samples and do some formatting. One key point here is the use of the $ symbol, which in R is one way to specify a column. For instance, below we load in the sample sheet and call it "targets". Then below that we start tweaking the "names" column in "targets", which would be targets$names. This is the simplest way to handle columns. Another way which is sometimes necessary is like this: targets[, "names"]. Here, targets is the object. We then use square brackets to essentially describe the coordinates within targets we want to subset, in the format [row number or name, column number or name]. When left blank, as in targets[, "names"], R will do no subsetting on rows and will return results for all rows, but only for the "names" column.
 
 ```{r}
 # Import Metadata file with information about the cohort
