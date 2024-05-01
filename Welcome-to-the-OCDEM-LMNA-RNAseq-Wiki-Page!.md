@@ -15,8 +15,8 @@ When analysing RNA-sequencing data, often, but definitely for our purposes, the 
 * F. Quantification of Transcript Isoform Expression
 
 ## Statistical Analysis of _Light_ Expression Data to Answer Specific Biological Questions (e.g. in RStudio)
-1. Importing Expression and Data Wrangling
-2. Normalisation
+1. Importing Expression Data
+2. Data Wrangling, Filtering and Normalisation
 3. Analysis of Variance
 4. Statistical Modelling
 5. Exploration of Results
@@ -379,7 +379,7 @@ if (!require("BiocManager", quietly = TRUE))
 BiocManager::install("limma")
 ```
 
-This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning.
+This will install the package "limma", which is the main package we will use to analyse the expression data, and will be installed using the package BiocManager (in full, Bioconductor Manager), which is a package used to install other (biology-related) packages available in the "bioconductor" repository. Bioconductor is a hub for biological programming using R and stores a lot of the mainstream packages as well as serving as a forum for their usage (https://support.bioconductor.org/). If you end up doing bioinformatics regularly you might consider making an account on here. You will go to this site (and others, such as bioStars and stackoverflow) regularly to find out why your code doesn't work and ask questions to the developers of packages, who are surprisingly available and often respond to help. This will also generally happen on gitHub, mentioned right at the beginning. Note that for all functions in R [like library()], you can get a help manual telling you how to use it by typing e.g. ?library. This will tell you what data it expects as an input and what it will provide as an output, as well as any parameter options. 
 
 # 1. Importing Expression Data
 Assuming you have installed all the packages we can move on. We will start by loading in the data describing the samples and do some formatting. One key point here is the use of the $ symbol, which in R is one way to specify a column. For instance, below we load in the sample sheet and call it "targets". Then below that we start tweaking the "names" column in "targets", which would be targets$names. This is the simplest way to handle columns. Another way which is sometimes necessary is like this: targets[, "names"]. Here, targets is the object. We then use square brackets to essentially describe the coordinates within targets we want to subset, in the format [row number or name, column number or name]. When left blank, as in targets[, "names"], R will do no subsetting on rows and will return results for all rows, but only for the "names" column.
@@ -512,6 +512,7 @@ gc() # to do "gargbage" collection and free-up unused memory.
 
 ```
 
+# Data Wrangling, Filtering & Normalisation
 In the next chunk we will take our unprocessed expression data, do some more formatting, and filter and normalise the expression estimates into something more appropriate for statistical modelling. The first step is to turn our expression data into a DGEList object. This is a data format used by the package limma, which will be used to analyse the data. I don't have enough time to explain fully what this is like, but it can be thought of as a little "book" with different pages storing different kinds of information. For example, on one page you will have the expression counts of each gene in each sample. In the next you will have the TPM abundances of each gene in each sample. In the next you might have information about all of those genes, and so on. This "page" format is more properly referred to as a "list" in R, and a DGEList is a special kind of list catered for differential expression analysis. Another data format is a "matrix". This is basically a "spreadsheet" with columns and rows, but only numbers can be the values (row and column names go on the "outside" of the matrix). This is compared to a dataframe (or "tibble"), which also has rows and columns, but now values can be anything. E.g. numbers, letters, or whatever. Keeping track of what "class" your objects are is really important and is usually one of the main reasons for running into problems. You can check the class of a given object using class(yourobject). Basically what happens in this chunk is we use the raw counts to calculate counts per million reads (CPM: which scales the counts for library depth) and log2CPM (which follows a negative binomial mean-variance distribution, where, broadly speaking, lowly expression genes have high variability and highly expressed genes have lower variability). We also filter lowly expressed genes using the filterByExpr function from the edgeR package, which considers our experimental design and calculates a reasonable cut-off based on how many samples we have and which ones we are interesting in comparing. Then we pull out the CPM and log2CPM from these filtered counts. And finally we do between-sample normalisation using the trimmed means of M values (TMM) method implemented in the edgeR package. For more information about expression data formats and normalisation methods see here: https://www.reneshbedre.com/blog/expression_units.html].
 
 ```{r}
@@ -681,4 +682,215 @@ save(myDGEList.filtered, file = "F:/LMNA_RNAseq_KP/data/myDGEList.filtered")
 save(myDGEList.filtered.norm, file = "F:/LMNA_RNAseq_KP/data/myDGEList.filtered.norm")
 ```
 
-The next step we want to do is 
+# Exploring Sources of Variance
+The next step is to explore sources of variance in our data. This is the most broad way to assess where differences in expression between samples is coming from. This serves two main sources. Firstly, to simply get an understanding of if and where expression differences might be coming from so we can statistically model them to learn more. Secondly, to discover if there are sources of variation which are significant but which we don't to influence our downstream analyses, such as a batch effect. There are different methods to explore sources of variance, with the most well known being principal componenent analysis (PCA). Another is Multidimensional Scaling (MDS), which is subtly different (too subtle for our purposes here). My preference is MDS, because there is this package glimma (https://github.com/hasaru-k/GlimmaV2) which I really like which has a very simple implementation of MDS for RNA-Seq data which allows for user interaction and sharing. In the chunk below we will create an MDS plot using glimma and explore sources of variance in the data. We run this on the "clean" filtered and normalised data, because this is the data we have created to be most informative. The glimmaMDS() function is very simple, accepting (in our case) the DGEList limma object (also other data formats if you have used a different tool, such as edgeR or DESEq2) with our expression data, the targets file with information about our samples and their groupings. It will take some time to run but will create a html page which you can interact with to explore your data. Another purpose of plots like these is to identify outliers and dodgy samples, and it is how we originally found the sample swaps. If we are comfortable with the data we can move onto modelling them.
+
+```{r}
+# MDS of Filtered Normalised Genes
+glimmaMDS(log2.cpm.filtered.norm, 
+          groups=targets, continuous.colour = FALSE) 
+
+# Removing the Batch Effect by Machine
+#log2.cpm.filtered.norm.no.sex.batch.removed <- 
+#  limma::removeBatchEffect(log2.cpm.filtered.norm.no.sex, targets$machine)
+
+# MDS of Filtered Normalised Non-Sex Batch-Removed Genes
+#glimmaMDS(log2.cpm.filtered.norm.no.sex.batch.removed, 
+#          groups = targets, width = 1000, height = 500)
+
+```
+
+# Statistical Modelling
+In the chunks below we will use limma to test for differential gene epxression (DGE) between different groups of samples in our dataset. This is where the "action" will happen. Before getting into it, I like to set a variable with the statistical significance threshold to be used, since it will comes up repeatedly and makes changing the script easier. We can do this very simply as below:
+
+```{r}
+pval_threshold <- 0.01
+lfc_threshold <- 0.05
+```
+
+```{r}
+library(tidyverse)
+library(limma)
+library(edgeR)
+library(gt)
+#library(DT)
+#library(plotly)
+library(statmod)
+
+gc()
+
+# Designing The (Linear) Model from our Sample Data
+design <- model.matrix(~0 + # Set the intercept as 0: Most convenient when comparing multiple different groups
+                         condition, # Making the values in the "condition" column the group identities 
+                       data = targets)
+# The above will add the column name (condition) to the values in the design matrix. This is ugly and unhelpful
+# so below we reset the column names to how they already are but removing "condition".
+colnames(design) <-  colnames(design) %>% gsub("condition","",.) 
+
+# Premodelling of the design to calculate observational- and sample-level weights to include downstream.
+# Essentially reduces the impact of outlying gene expression values and samples in downstream modelling.
+counts_voom <- voomWithQualityWeights(myDGEList.filtered.norm,
+                                      design) # Is informed by the groups in our design matrix
+# Fit linear model for each gene accounting for the quality weightings
+fit <- lmFit(counts_voom, 
+             design) 
+# Make a list of contrasts which we want to test in our model
+contrast.matrix <- makeContrasts(# Abdominal Day 0 - 
+                                 ABD_GFP_doxEffect_D0 = ABDO_GFP_DOX_D0 - ABDO_GFP__D0,
+                                 ABD_dox_v_WT_LMNA_D0 = ABDO_WT__D0 - ABDO_GFP_DOX_D0,
+                                 ABD_dox_v_WT_LMNA_DOX_D0 = ABDO_WT_DOX_D0 - ABDO_GFP_DOX_D0,
+                                 ABD_dox_v_MUT_LMNA_D0 = ABDO_MUT__D0 - ABDO_GFP_DOX_D0,
+                                 ABD_dox_v_MUT_LMNA_DOX_D0 = ABDO_MUT_DOX_D0 - ABDO_GFP_DOX_D0,
+                                 # Abdominal Day 7 - 
+                                 ABD_GFP_doxEffect_D7 = ABDO_GFP_DOX_D7 - ABDO_GFP__D7,
+                                 ABD_dox_v_WT_LMNA_D7 = ABDO_WT__D7 - ABDO_GFP_DOX_D7,
+                                 ABD_dox_v_WT_LMNA_DOX_D7 = ABDO_WT_DOX_D7 - ABDO_GFP_DOX_D7,
+                                 ABD_dox_v_MUT_LMNA_D7 = ABDO_MUT__D7 - ABDO_GFP_DOX_D7,
+                                 ABD_dox_v_MUT_LMNA_DOX_D7 = ABDO_MUT_DOX_D7 - ABDO_GFP_DOX_D7,
+                                 # Abdominal Day 14 - 
+                                 ABD_GFP_doxEffect_D14 = ABDO_GFP_DOX_D14 - ABDO_GFP__D14,
+                                 ABD_dox_v_WT_LMNA_D14 = ABDO_WT__D14 - ABDO_GFP_DOX_D14,
+                                 ABD_dox_v_WT_LMNA_DOX_D14 = ABDO_WT_DOX_D14 - ABDO_GFP_DOX_D14,
+                                 ABD_dox_v_MUT_LMNA_D14 = ABDO_MUT__D14 - ABDO_GFP_DOX_D14,
+                                 ABD_dox_v_MUT_LMNA_DOX_D14 = ABDO_MUT_DOX_D14 - ABDO_GFP_DOX_D14,
+                                 # Gluteal Day 0 - 
+                                 GLU_GFP_doxEffect_D0 = GLUT_GFP_DOX_D0 - GLUT_GFP__D0,
+                                 GLU_dox_v_WT_LMNA_D0 = GLUT_WT__D0 - GLUT_GFP_DOX_D0,
+                                 GLU_dox_v_WT_LMNA_DOX_D0 = GLUT_WT_DOX_D0 - GLUT_GFP_DOX_D0,
+                                 GLU_dox_v_MUT_LMNA_D0 = GLUT_MUT__D0 - GLUT_GFP_DOX_D0,
+                                 GLU_dox_v_MUT_LMNA_DOX_D0 = GLUT_MUT_DOX_D0 - GLUT_GFP_DOX_D0,
+                                 # Gluteal Day 7 - 
+                                 GLU_GFP_doxEffect_D7 = GLUT_GFP_DOX_D7 - GLUT_GFP__D7,
+                                 GLU_dox_v_WT_LMNA_D7 = GLUT_WT__D7 - GLUT_GFP_DOX_D7,
+                                 GLU_dox_v_WT_LMNA_DOX_D7 = GLUT_WT_DOX_D7 - GLUT_GFP_DOX_D7,
+                                 GLU_dox_v_MUT_LMNA_D7 = GLUT_MUT__D7 - GLUT_GFP_DOX_D7,
+                                 GLU_dox_v_MUT_LMNA_DOX_D7 = GLUT_MUT_DOX_D7 - GLUT_GFP_DOX_D7,
+                                 # Gluteal Day 14 - 
+                                 GLU_GFP_doxEffect_D14 = GLUT_GFP_DOX_D14 - GLUT_GFP__D14,
+                                 GLU_dox_v_WT_LMNA_D14 = GLUT_WT__D14 - GLUT_GFP_DOX_D14,
+                                 GLU_dox_v_WT_LMNA_DOX_D14 = GLUT_WT_DOX_D14 - GLUT_GFP_DOX_D14,
+                                 GLU_dox_v_MUT_LMNA_D14 = GLUT_MUT__D14 - GLUT_GFP_DOX_D14,
+                                 GLU_dox_v_MUT_LMNA_DOX_D14 = GLUT_MUT_DOX_D14 - GLUT_GFP_DOX_D14,
+                                  # Glut vs Abdo - 
+                                 Glut_vs_Abdo =  (GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0 +
+                                                GLUT_GFP__D7 + GLUT_WT__D7 + 
+                                                GLUT_MUT__D7 + GLUT_GFP_DOX_D7 +
+                                                GLUT_WT_DOX_D7 + GLUT_MUT_DOX_D7 +
+                                                GLUT_GFP__D14 + GLUT_WT__D14 +
+                                                GLUT_MUT__D14 + GLUT_GFP_DOX_D14 +
+                                                GLUT_WT_DOX_D14 + GLUT_MUT_DOX_D14 +
+                                                GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0 +
+                                                GLUT_GFP__D7 + GLUT_WT__D7 +
+                                                GLUT_MUT__D7 + GLUT_GFP_DOX_D7 +
+                                                GLUT_WT_DOX_D7 + GLUT_MUT_DOX_D7 +
+                                                GLUT_GFP__D14 + GLUT_WT__D14 +
+                                                GLUT_MUT__D14 + GLUT_GFP_DOX_D14 +
+                                                GLUT_WT_DOX_D14 + GLUT_MUT_DOX_D14 +
+                                                GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0 +
+                                                GLUT_GFP__D7 + GLUT_WT__D7 +
+                                                GLUT_MUT__D7 + GLUT_GFP_DOX_D7 + 
+                                                GLUT_WT_DOX_D7 + GLUT_MUT_DOX_D7 +
+                                                GLUT_GFP__D14 + GLUT_WT__D14 + 
+                                                GLUT_MUT__D14 + GLUT_GFP_DOX_D14 + 
+                                                GLUT_WT_DOX_D14 + GLUT_MUT_DOX_D14 +
+                                                GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0 +
+                                                GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0 +
+                                                GLUT_GFP__D0 + GLUT_WT__D0 +
+                                                GLUT_MUT__D0 + GLUT_GFP_DOX_D0 +
+                                                GLUT_WT_DOX_D0 + GLUT_MUT_DOX_D0)/72 -
+                                               (ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0 +
+                                                ABDO_GFP__D7 + ABDO_WT__D7 + 
+                                                ABDO_MUT__D7 + ABDO_GFP_DOX_D7 +
+                                                ABDO_WT_DOX_D7 + ABDO_MUT_DOX_D7 +
+                                                ABDO_GFP__D14 + ABDO_WT__D14 +
+                                                ABDO_MUT__D14 + ABDO_GFP_DOX_D14 +
+                                                ABDO_WT_DOX_D14 + ABDO_MUT_DOX_D14 +
+                                                ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0 +
+                                                ABDO_GFP__D7 + ABDO_WT__D7 +
+                                                ABDO_MUT__D7 + ABDO_GFP_DOX_D7 +
+                                                ABDO_WT_DOX_D7 + ABDO_MUT_DOX_D7 +
+                                                ABDO_GFP__D14 + ABDO_WT__D14 +
+                                                ABDO_MUT__D14 + ABDO_GFP_DOX_D14 +
+                                                ABDO_WT_DOX_D14 + ABDO_MUT_DOX_D14 +
+                                                ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0 +
+                                                ABDO_GFP__D7 + ABDO_WT__D7 +
+                                                ABDO_MUT__D7 + ABDO_GFP_DOX_D7 + 
+                                                ABDO_WT_DOX_D7 + ABDO_MUT_DOX_D7 +
+                                                ABDO_GFP__D14 + ABDO_WT__D14 + 
+                                                ABDO_MUT__D14 + ABDO_GFP_DOX_D14 + 
+                                                ABDO_WT_DOX_D14 + ABDO_MUT_DOX_D14 +
+                                                ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0 +
+                                                ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0 +
+                                                ABDO_GFP__D0 + ABDO_WT__D0 +
+                                                ABDO_MUT__D0 + ABDO_GFP_DOX_D0 +
+                                                ABDO_WT_DOX_D0 + ABDO_MUT_DOX_D0)/72,
+                                 # Glut vs Abdo Mutants Day 0
+                                 Day0_GlutMut_vs_AbdoMut = (GLUT_MUT__D0 + GLUT_MUT_DOX_D0)/2 -
+                                                           (ABDO_MUT__D0 + ABDO_MUT_DOX_D0)/2,
+                                 # Glut vs Abdo Mutants Day 7
+                                 Day7_GlutMut_vs_AbdoMut = (GLUT_MUT__D7 + GLUT_MUT_DOX_D7)/2 -
+                                                           (ABDO_MUT__D7 + ABDO_MUT_DOX_D7)/2,
+                                 # Glut vs Abdo Mutants Day 14
+                                 Day14_GlutMut_vs_AbdoMut = (GLUT_MUT__D14 + GLUT_MUT_DOX_D14)/2 -
+                                                           (ABDO_MUT__D14 + ABDO_MUT_DOX_D14)/2,
+                                 # Glut vs Abdo Wild Type Day 0
+                                 Day0_GlutWT_vs_AbdoWT = (GLUT_WT__D0 + GLUT_WT_DOX_D0)/2 -
+                                                         (ABDO_WT__D0 + ABDO_WT_DOX_D0)/2,
+                                 # Glut vs Abdo Wild Type Day 7
+                                 Day7_GlutWT_vs_AbdoWT = (GLUT_WT__D7 + GLUT_WT_DOX_D7)/2 -
+                                                         (ABDO_WT__D7 + ABDO_WT_DOX_D7)/2,
+                                 # Glut vs Abdo Wild Type Day 14
+                                 Day14_GlutWT_vs_AbdoWT = (GLUT_WT__D14 + GLUT_WT_DOX_D14)/2 -
+                                                          (ABDO_WT__D14 + ABDO_WT_DOX_D14)/2,
+                                 # Glut vs Abdo GFP Day 0
+                                 Day0_GlutGFP_vs_AbdoGFP = (GLUT_GFP__D0 + GLUT_GFP_DOX_D0)/2 -
+                                                           (ABDO_GFP__D0 + ABDO_GFP_DOX_D0)/2,
+                                 # Glut vs Abdo GFP Day 7
+                                 Day7_GlutGFP_vs_AbdoGFP = (GLUT_GFP__D7 + GLUT_GFP_DOX_D7)/2 -
+                                                           (ABDO_GFP__D7 + ABDO_GFP_DOX_D7)/2,
+                                 # Glut vs Abdo GFP Day 14
+                                 Day14_GlutGFP_vs_AbdoGFP = (GLUT_GFP__D14 + GLUT_GFP_DOX_D14)/2 -
+                                                            (ABDO_GFP__D14 + ABDO_GFP_DOX_D14)/2,
+                                 # The End
+                                 levels = design) # Using groups available in design
+
+# Compute estimated coefficients and standard errors for a given set of contrasts.
+contrast.fits <- contrasts.fit(fit, contrast.matrix)
+# Compute moderated t-statistics, moderated F-statistic, and log-odds of differential expression 
+# by empirical Bayes moderation of the standard errors towards a global value.
+ebFit <- eBayes(contrast.fits, 
+                robust = TRUE) # Test using linear model robust against outliers
+# Decide which tests were significant based on selected statistical thresholds
+results <- decideTests(ebFit, 
+                       method="separate", #Method for calculating adjusted p value: per transcriptome
+                       adjust.method="BH", 
+                       p.value=pval_threshold, 
+                       lfc=lfc_threshold)
+# Summaraising the number of up-regulated, down-regulated, or non-significant genes
+DEG.Numbers <- summary(results) %>% 
+               as.data.frame.matrix() %>% 
+               as_tibble(rownames = "Direction")
+# Keeping summary of only significantly up- or down-regulated genes
+DEG.Numbers <- DEG.Numbers[DEG.Numbers$Direction == "Down" | 
+                           DEG.Numbers$Direction == "Up",]
+```
