@@ -1048,10 +1048,10 @@ Now you have a bunch of tables (i.e. dataframes) showing all the tested genes an
 
 ```{r}
 Volcano_Glimma_GLU_GFP_doxEffect_D0 <-
-  glimmaVolcano(ebFit[, "GLU_GFP_doxEffect_D0"],
-                dge = myDGEList.filtered.norm,
-                transform.counts = "logcpm",
+  glimmaVolcano(ebFit[, "GLU_GFP_doxEffect_D0"], # Select only the column called GLU_GFP_doxEffect_D0
+                dge = myDGEList.filtered.norm, # Providing our clean DGEList object of counts
+                transform.counts = "logcpm", # transform them into log2cpm
                 #counts = log2.cpm.filtered.norm,
-                groups = targets$condition,
+                groups = targets$condition, # specify which conditions samples in DGEList belong to
                 width=920, height=920) # Default is 920
 ```
