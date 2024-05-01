@@ -15,11 +15,11 @@ When analysing RNA-sequencing data, often, but definitely for our purposes, the 
 * F. Quantification of Transcript Isoform Expression
 
 ## Statistical Analysis of _Light_ Expression Data to Answer Specific Biological Questions (e.g. in RStudio)
-* 1. Importing Expression and Data Wrangling
-* 2. Normalisation
-* 3. Analysis of Variance
-* 4. Statistical Modelling
-* 5. Exploration of Results
+1. Importing Expression and Data Wrangling
+2. Normalisation
+3. Analysis of Variance
+4. Statistical Modelling
+5. Exploration of Results
 
 
 ***
