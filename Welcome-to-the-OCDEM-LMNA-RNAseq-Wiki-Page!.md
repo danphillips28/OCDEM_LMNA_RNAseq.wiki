@@ -366,6 +366,13 @@ library(readr)
 library(plyr)
 library(plyranges)
 library(readxl)
+library(tidyverse)
+library(limma)
+library(edgeR)
+library(gt)
+#library(DT)
+#library(plotly)
+library(statmod)
 
 `%ni%` <- negate(`%in%`) # Creating the "not in" function
 ```
@@ -701,24 +708,16 @@ glimmaMDS(log2.cpm.filtered.norm,
 ```
 
 # Statistical Modelling
-In the chunks below we will use limma to test for differential gene epxression (DGE) between different groups of samples in our dataset. This is where the "action" will happen. Before getting into it, I like to set a variable with the statistical significance threshold to be used, since it will comes up repeatedly and makes changing the script easier. We can do this very simply as below:
+In the chunks below we will use limma to test for differential gene epxression (DGE) between different groups of samples in our dataset. This is where the "action" will happen. Before getting into it, I like to set variables with the statistical significance and expression fold change thresholds to be used, since they will comes up repeatedly and makes changing the script easier. We can do this very simply as below:
 
 ```{r}
 pval_threshold <- 0.01
 lfc_threshold <- 0.05
 ```
 
+The first step of conducting differential expression analysis using limma is to create a design matrix. This is a matrix which describes how your data will be statistically modelled. In our case its relatively simple, because we have a bunch of groups we want to compare, which are stored in the "condition" column. Which groups specifically we want to compare will be selected later. A nice feature of limma is calculates observation- and sample-level weights which can be fed into downstream testing to make them more robust. These weightings are also effective for dealing with unbalanced sample numbers. More information about these weightings can be found here (https://scholar.google.com/scholar?hl=en&as_sdt=0,5&q=limma+with+quality+weights#d=gs_cit&t=1714583639489&u=%2Fscholar%3Fq%3Dinfo%3ARsngoGD5WycJ%3Ascholar.google.com%2F%26output%3Dcite%26scirp%3D5%26hl%3Den). The expression data and weights are used to fit linear models for each gene based on our experimental design. In our case we have a whole bunch of comparisons we want to do, so we make a matrix of all of these comparisons and use them to refit the data and then calculate test statistics using Bayesian moderated t-tests. The statistical thresholds we made earlier are then applied to the models and the results summarised. For more detailed explanation of these steps take a look at the original articles for limma, this pipeline (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4937821/), or watch the statistical modelling videos (and any others, they're all very good) from this website (https://diytranscriptomics.com/). 
+
 ```{r}
-library(tidyverse)
-library(limma)
-library(edgeR)
-library(gt)
-#library(DT)
-#library(plotly)
-library(statmod)
-
-gc()
-
 # Designing The (Linear) Model from our Sample Data
 design <- model.matrix(~0 + # Set the intercept as 0: Most convenient when comparing multiple different groups
                          condition, # Making the values in the "condition" column the group identities 
