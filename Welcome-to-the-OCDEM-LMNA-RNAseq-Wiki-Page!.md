@@ -1,4 +1,4 @@
-This webpage is called a Wiki. It is a prominent feature of this website we are using, called gitHub. gitHub is a real hub for computational people and their programming activities. It allows you to host your programmes and the code that creates them as well as to interact with the people using 
+*This webpage is called a Wiki. It is a prominent feature of this website we are using, called gitHub. gitHub is a real hub for computational people and their programming activities. It allows you to host your programmes and the code that creates them as well as to interact with the people using 
 them to help users resolve issues. The Wiki pages can act as detailed documentation for a given project and in this case also a tutorial. By following along, you can learn about how to analyse the RNA-sequencing data from this experiment and do it yourself. There will be lots of code provided (obviously), but please try to refrain from simply copying and pasting it into the command-line. The small change of writing it out yourself line-by-line will help you to think about what you are doing and why and will honestly make a big difference in how well you learn to analyse data like this in the future. With that said, let's dig in!
 
 ***
@@ -7,12 +7,12 @@ them to help users resolve issues. The Wiki pages can act as detailed documentat
 When analysing RNA-sequencing data, often, but definitely for our purposes, the process can be split into two phases, each (usually) in different "places" and with various sub-steps.
 
 ## Processing of _Heavy_ Sequencing Data Using High Performance Computing (HPC) Nodes (i.e. "Supercomputer")
-*A. Downloading the Data
-*B. Checking Data Integrity 
-*C. Checking Raw Data Quality
-*D. Adapter Trimming and Quality Processing
-*E. Checking Trimmed Data Quality
-*F. Quantification of Transcript Isoform Expression
+* A. Downloading the Data
+* B. Checking Data Integrity 
+* C. Checking Raw Data Quality
+* D. Adapter Trimming and Quality Processing
+* E. Checking Trimmed Data Quality
+* F. Quantification of Transcript Isoform Expression
 
 ## Statistical Analysis of _Light_ Expression Data to Answer Specific Biological Questions (e.g. in RStudio)
 1. Importing Expression and Data Wrangling
