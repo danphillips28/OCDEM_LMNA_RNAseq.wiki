@@ -373,6 +373,7 @@ library(gt)
 #library(DT)
 #library(plotly)
 library(statmod)
+library(ggrepel)
 
 `%ni%` <- negate(`%in%`) # Creating the "not in" function
 ```
@@ -892,4 +893,165 @@ DEG.Numbers <- summary(results) %>%
 # Keeping summary of only significantly up- or down-regulated genes
 DEG.Numbers <- DEG.Numbers[DEG.Numbers$Direction == "Down" | 
                            DEG.Numbers$Direction == "Up",]
+```
+
+Looking at DEG.Numbers will show us some numbers about DEGs from different comparisons. This is nice but it's hard to get a general perspective of these results this way. An easier way is to plot them, which is what we will do in the next chunk. Firstly changing the results summary into long format and then plotting a bar plot using ggplot. 
+
+```{r}
+# For more plotting we want to have data in long format.
+DEG.Numbers.long <- 
+  pivot_longer(DEG.Numbers, # dataframe to be pivoted
+  cols = ABD_GFP_doxEffect_D0:Day14_GlutGFP_vs_AbdoGFP, # column names to be stored as a SINGLE variable
+  names_to = "contrast", # name of that new variable (column)
+  values_to = "DEGs") %>% unique()# name of new variable (column) storing all the val
+
+# We set their up- or down-regulation status as a factor, meaning they are seen like two groups
+# and we set the up group as coming before the down one, so they show up in this order on the plot.
+DEG.Numbers.long$Direction <- 
+  factor(DEG.Numbers.long$Direction, 
+         levels = c("Up","Down"))
+
+LMNA.Bars.Plot <- 
+  ggplot(DEG.Numbers.long, 
+         aes(x = contrast, y=DEGs, fill = Direction)) +
+    geom_bar(stat="identity", 
+             colour="black", 
+             width=0.7, 
+             size=1) +
+    theme_classic()+ 
+    coord_cartesian(ylim = c(0,4000)) +
+    labs(y = "Number of DE Genes", x = "Contrast") +
+    theme(axis.title = element_text(color="Black", 
+                                    size=14, 
+                                    face=3)) +
+    theme(axis.title = element_text(color="Black", 
+                                    size=14, 
+                                    face=2),
+          axis.line = element_line(size = 1, 
+                                   colour = "Black", 
+                                   linetype=1),
+          axis.text = element_text(angle = 0, 
+                                   color="Black", 
+                                   size=12, 
+                                   face=2)) +
+    theme(legend.title=element_blank())+
+    theme(panel.background = element_rect(fill = "transparent"), # bg of the panel
+    plot.background = element_rect(fill = "transparent", 
+                                   color = NA), # bg of the plot
+    panel.grid.major = element_blank(), # get rid of major grid
+    panel.grid.minor = element_blank(), # get rid of minor grid
+    legend.background = element_rect(fill = "transparent", 
+                                     colour = "transparent"), # get rid of legend bg
+    legend.box.background = element_rect(fill = "transparent", 
+                                         colour = "transparent")) + 
+    theme(legend.position=c(0.3,0.9), 
+          legend.key.size = unit(0.6, 'cm')) +
+#    scale_x_discrete(labels=c("Male",
+#                              "Male: Apple",
+#                              "Male: Pear",
+#                              "Female",
+#                              "Female: Apple",
+#                              "Female: Pear")) +
+#    scale_y_continuous(breaks = scales::pretty_breaks(n = 10))+
+    scale_fill_manual(values=c(alpha("#68e807", alpha = 1),
+                               alpha("#6A0DAD", alpha = 1)), #003300 #c("#FFA630","#0474BA")
+                      labels=c("Up-Regulated",
+                               "Down-Regulated")) + 
+ # geom_text(data = Up.down.DEGs, 
+#            stat = 'identity', 
+#            aes(label=DEGs), 
+#            position = position_stack(vjust = .5), 
+#            size=2.5) +
+   theme_classic()+ 
+#  labs(y = "Number of Expressed Genes", 
+#       x = NULL) + 
+  theme(panel.background = element_rect(fill = "transparent"),  
+        panel.border = element_rect(colour = "black", 
+                                    fill=NA, 
+                                    size=1),
+        plot.background = element_rect(fill = "transparent", 
+                                       color = NA),
+        panel.grid.major = element_blank(), 
+        panel.grid.minor = element_blank(), 
+        legend.background = element_rect(fill = "transparent", 
+                                         colour = "transparent"), 
+        legend.box.background = element_rect(fill = "transparent", 
+                                             colour = "transparent"),
+        legend.key = element_rect(fill= "transparent", 
+                                  colour = "transparent"),
+        axis.title = element_text(color="Black", 
+                                  size=13, 
+                                  face=0),
+        axis.line = element_line(size = 1, 
+                                 colour = "Black", 
+                                 linetype=1), 
+        axis.text.x = element_text(angle = 45, 
+                                   color="Black", 
+                                   size=8, 
+                                   face=0, 
+                                   vjust = 1, 
+                                   hjust = 1),     
+        axis.text.y = element_text(angle = 0, 
+                                   color="Black", 
+                                   size=8, 
+                                   face=0),
+        legend.title=element_blank(),
+        legend.text = element_text(colour="Black", 
+                                   size = 5, 
+                                   face = 0),  
+        legend.position="top", 
+        legend.direction = "horizontal", 
+        legend.key.size = unit(0.4, 'cm')) + 
+        scale_y_continuous(breaks = scales::pretty_breaks(n = 5)) +
+  coord_flip()
+
+ggsave(LMNA.Bars.Plot, 
+       filename = "F:/LMNA_RNAseq_KP/results/LMNA.Bars.Plot.png",  
+       bg = "transparent", 
+       width = 5, 
+       height = 7)
+```
+
+This plot gives us a birds-eye-view of the number of differentially expressed genes across all of our comparisons. However, it doesn't tell us which genes are the differentially expressed ones. To get this level of resolution, we need to pull out the testing statistics for the whole transcriptome for each individual comparison we want to explore. You can do this using another limma function called topTable, as shown below.
+
+```{r}
+### Results: Gluteal vs Abdominal
+myTopHits.depot <- 
+  topTable(ebFit, # All of our fitted models
+           adjust ="BH", # Adjusted p value method
+           coef="Glut_vs_Abdo", # Comparison we want the results for
+           number=40000, # Number of genes we want to pull out: 40000 is more than the number of expressed ones, i.e. all of them.
+           sort.by="none") # can choose to sort by p value or something else. I prefer not to so they always come out in the same order.
+
+myTopHits.depot <- 
+  myTopHits.depot %>% 
+  mutate(Significance = # Use mutate to add another column called Significance classifying genes based on our thresholds.
+           ifelse(logFC >= lfc_threshold & 
+                    adj.P.Val < pval_threshold,
+                    "Significantly Up-Regulated",
+           ifelse(logFC <= lfc_threshold & 
+                    adj.P.Val < pval_threshold, 
+                    "Significantly Down-Regulated",
+                    "Non-Significant")))
+
+# Finally we make it a dataframe and make significance a factor with a certain order, largely for plotting purposes.
+myTopHits.depot.df <- myTopHits.depot %>% as_tibble(rownames = "geneID")
+myTopHits.depot.df$Significance <- 
+  factor(myTopHits.depot.df$Significance, 
+         levels = c("Non-Significant",
+                    "Significantly Down-Regulated",
+                    "Significantly Up-Regulated"))
+
+```
+
+Now you have a bunch of tables (i.e. dataframes) showing all the tested genes and their test statistics for a given comparison. You can more easily explore this by eye by using the View(resultsfile) function, which will allow you to scroll and sort and order and so on like in excel. However, it's still only text. Visuals are always better. A common way to visualise differential expression results is using a volcano plot. These plots show the change in expression, and the statistical significance of that change in expression, for every single gene in the transcriptome. They are called volcano plots because they look like volcanos due to most genes having little or no change in expression with very low statistical significance, which branches out to the sides as expression changes and statistical significance increase. We can plot these using ggplot, but we can also plot them interactively using glimma again. This is what we will do in the chunk below.
+
+```{r}
+Volcano_Glimma_GLU_GFP_doxEffect_D0 <-
+  glimmaVolcano(ebFit[, "GLU_GFP_doxEffect_D0"],
+                dge = myDGEList.filtered.norm,
+                transform.counts = "logcpm",
+                #counts = log2.cpm.filtered.norm,
+                groups = targets$condition,
+                width=920, height=920) # Default is 920
 ```
