@@ -17,7 +17,7 @@ When analysing RNA-sequencing data, often, but definitely for our purposes, the 
 ## Statistical Analysis of _Light_ Expression Data to Answer Specific Biological Questions (e.g. in RStudio)
 1. Importing Expression Data
 2. Data Wrangling, Filtering and Normalisation
-3. Analysis of Variance
+3. Exploring Sources of Variance
 4. Statistical Modelling
 5. Exploration of Results
 
